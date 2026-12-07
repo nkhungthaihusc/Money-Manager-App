@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:money_manager_app/app/app_state.dart';
+import 'package:money_manager_app/features/settings/category_budgets_screen.dart';
+import 'package:money_manager_app/features/settings/models/category.dart';
+import 'package:money_manager_app/features/settings/models/category_budget.dart';
 import 'package:money_manager_app/features/settings/settings_screen.dart';
 import 'package:money_manager_app/features/transactions/screens/add_transaction_screen.dart';
 import 'package:money_manager_app/features/transactions/widgets/edit_transaction_sheet.dart';
@@ -33,6 +36,15 @@ class OverviewScreen extends StatelessWidget {
     final monthlySurplusPct = monthlyIncome == 0 ? 0 :
         ((monthlyIncome - monthlyExpense) / monthlyIncome * 100).round().clamp(0, 100);
     final recentTransactions = state.transactions.take(5).toList();
+    final monthlyBudgets = _collectMonthlyBudgets(state, now);
+    final notebookMessage = _buildNotebookMessage(
+      month: now.month,
+      hasTransactions: state.transactions.isNotEmpty,
+      monthlyIncome: monthlyIncome,
+      monthlyExpense: monthlyExpense,
+      monthlySurplusPct: monthlySurplusPct,
+      budgets: monthlyBudgets,
+    );
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -167,7 +179,7 @@ class OverviewScreen extends StatelessWidget {
                 borderRadius: BorderRadius.circular(20),
                 boxShadow: [
                   BoxShadow(
-                    color: AppColors.primary.withOpacity(0.08),
+                    color: AppColors.primary.withValues(alpha: 0.08),
                     blurRadius: 18,
                     offset: const Offset(0, 4),
                   ),
@@ -262,7 +274,7 @@ class OverviewScreen extends StatelessWidget {
                                 ),
                               ),
                               Text(
-                                '${monthlySurplusPct}%',
+                                '$monthlySurplusPct%',
                                 style: const TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,
@@ -302,7 +314,7 @@ class OverviewScreen extends StatelessWidget {
                       borderRadius: BorderRadius.circular(16),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withOpacity(0.02),
+                          color: Colors.black.withValues(alpha: 0.02),
                           blurRadius: 10,
                           offset: const Offset(0, 2),
                         ),
@@ -325,7 +337,7 @@ class OverviewScreen extends StatelessWidget {
                               width: 26,
                               height: 26,
                               decoration: BoxDecoration(
-                                color: AppColors.tertiaryFixed.withOpacity(0.5),
+                                color: AppColors.tertiaryFixed.withValues(alpha: 0.5),
                                 shape: BoxShape.circle,
                               ),
                               child: const Icon(Icons.arrow_upward, size: 16, color: AppColors.tertiary),
@@ -366,7 +378,7 @@ class OverviewScreen extends StatelessWidget {
                       borderRadius: BorderRadius.circular(16),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withOpacity(0.02),
+                          color: Colors.black.withValues(alpha: 0.02),
                           blurRadius: 10,
                           offset: const Offset(0, 2),
                         ),
@@ -389,7 +401,7 @@ class OverviewScreen extends StatelessWidget {
                               width: 26,
                               height: 26,
                               decoration: BoxDecoration(
-                                color: AppColors.secondaryFixed.withOpacity(0.5),
+                                color: AppColors.secondaryFixed.withValues(alpha: 0.5),
                                 shape: BoxShape.circle,
                               ),
                               child: const Icon(Icons.arrow_downward, size: 16, color: AppColors.secondary),
@@ -445,7 +457,7 @@ class OverviewScreen extends StatelessWidget {
                   borderRadius: BorderRadius.circular(16),
                   boxShadow: [
                     BoxShadow(
-                      color: AppColors.primaryContainer.withOpacity(0.28),
+                      color: AppColors.primaryContainer.withValues(alpha: 0.28),
                       blurRadius: 14,
                       offset: const Offset(0, 6),
                     ),
@@ -457,7 +469,7 @@ class OverviewScreen extends StatelessWidget {
                       width: 40,
                       height: 40,
                       decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.16),
+                        color: Colors.white.withValues(alpha: 0.16),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: const Icon(Icons.edit_note, color: Colors.white, size: 24),
@@ -499,6 +511,10 @@ class OverviewScreen extends StatelessWidget {
                 ),
               ),
             ),
+            const SizedBox(height: 18),
+
+            // Monthly Category Budgets Card
+            _buildBudgetsCard(context, now.month, monthlyBudgets),
             const SizedBox(height: 18),
 
             // Recent Transactions Section Header
@@ -547,7 +563,7 @@ class OverviewScreen extends StatelessWidget {
                 borderRadius: BorderRadius.circular(16),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.02),
+                    color: Colors.black.withValues(alpha: 0.02),
                     blurRadius: 10,
                     offset: const Offset(0, 2),
                   ),
@@ -597,20 +613,20 @@ class OverviewScreen extends StatelessWidget {
                 color: AppColors.surfaceContainerLow,
                 borderRadius: BorderRadius.circular(16),
               ),
-              child: const Row(
+              child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  CircleAvatar(
+                  const CircleAvatar(
                     radius: 14,
                     backgroundColor: Color(0x22005144),
                     child: Icon(Icons.wb_sunny, color: AppColors.primary, size: 16),
                   ),
-                  SizedBox(width: 12),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
+                        const Text(
                           'Lời nhắn sổ tay',
                           style: TextStyle(
                             fontSize: 13,
@@ -618,10 +634,10 @@ class OverviewScreen extends StatelessWidget {
                             color: AppColors.primary,
                           ),
                         ),
-                        SizedBox(height: 2),
+                        const SizedBox(height: 2),
                         Text(
-                          'Hôm nay bạn chi tiêu rất điều độ. Duy trì thói quen ghi chép để cả nhà luôn vững tâm nhé!',
-                          style: TextStyle(
+                          notebookMessage,
+                          style: const TextStyle(
                             fontSize: 12,
                             height: 1.4,
                             color: AppColors.onSurfaceVariant,
@@ -635,6 +651,201 @@ class OverviewScreen extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  List<({CategoryItem category, CategoryBudget budget, int spent})>
+  _collectMonthlyBudgets(AppState state, DateTime month) {
+    final items =
+        <({CategoryItem category, CategoryBudget budget, int spent})>[];
+    for (final category in state.expenseCategories) {
+      final budget = state.effectiveBudget(category.id, month);
+      if (budget == null) {
+        continue;
+      }
+      items.add((
+        category: category,
+        budget: budget,
+        spent: state.spentForCategory(category.name, month),
+      ));
+    }
+    items.sort(
+      (a, b) => (b.spent / b.budget.limit).compareTo(a.spent / a.budget.limit),
+    );
+    return items;
+  }
+
+  String _buildNotebookMessage({
+    required int month,
+    required bool hasTransactions,
+    required int monthlyIncome,
+    required int monthlyExpense,
+    required int monthlySurplusPct,
+    required List<({CategoryItem category, CategoryBudget budget, int spent})>
+    budgets,
+  }) {
+    final exceeded = budgets
+        .where((item) => item.spent > item.budget.limit)
+        .toList();
+    if (exceeded.isNotEmpty) {
+      final top = exceeded.first;
+      final over = top.spent - top.budget.limit;
+      return 'Danh mục ${top.category.name} đã vượt hạn mức tháng $month thêm ${formatVnd(over)} ₫. Bạn nên cân đối lại các khoản chi còn lại.';
+    }
+    if (!hasTransactions) {
+      return 'Bắt đầu bằng cách bấm "Ghi thu chi" hoặc vào Cài đặt để nhập số dư ban đầu của bạn.';
+    }
+    if (monthlyIncome > 0 && monthlyExpense > monthlyIncome) {
+      return 'Chi tiêu tháng $month đang cao hơn thu nhập ${formatVnd(monthlyExpense - monthlyIncome)} ₫. Hãy xem Báo cáo để điều chỉnh kịp thời.';
+    }
+    if (monthlyIncome > 0) {
+      return 'Tháng $month bạn đang giữ lại được $monthlySurplusPct% thu nhập. Duy trì thói quen ghi chép đều đặn mỗi ngày nhé!';
+    }
+    if (monthlyExpense > 0) {
+      return 'Tháng $month đã ghi ${formatVnd(monthlyExpense)} ₫ tiền chi. Nhớ ghi thêm các khoản thu để theo dõi số dư chính xác.';
+    }
+    return 'Tháng $month chưa có giao dịch nào. Bấm "Ghi thu chi" để bắt đầu ghi chép hôm nay!';
+  }
+
+  Widget _buildBudgetsCard(
+    BuildContext context,
+    int month,
+    List<({CategoryItem category, CategoryBudget budget, int spent})> budgets,
+  ) {
+    final visible = budgets.take(3).toList();
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.02),
+            blurRadius: 10,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  const Icon(
+                    Icons.savings_outlined,
+                    size: 18,
+                    color: AppColors.primary,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    'Ngân sách tháng $month',
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.onSurface,
+                    ),
+                  ),
+                ],
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (ctx) => CategoryBudgetsScreen(state: state),
+                  ),
+                ),
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  foregroundColor: AppColors.primary,
+                ),
+                child: Text(budgets.isEmpty ? 'Thiết lập' : 'Quản lý'),
+              ),
+            ],
+          ),
+          if (budgets.isEmpty)
+            const Text(
+              'Chưa đặt hạn mức chi cho tháng này. Bấm Thiết lập để theo dõi mức chi theo danh mục.',
+              style: TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant),
+            )
+          else ...[
+            const SizedBox(height: 8),
+            for (final item in visible) ...[
+              Builder(
+                builder: (context) {
+                  final remaining = item.budget.limit - item.spent;
+                  final exceeded = remaining < 0;
+                  final progress = (item.spent / item.budget.limit).clamp(
+                    0.0,
+                    1.0,
+                  );
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(
+                              item.category.icon,
+                              size: 16,
+                              color: item.category.iconColor,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                item.category.name,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.onSurface,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              exceeded
+                                  ? 'Vượt ${formatVnd(remaining.abs())} ₫'
+                                  : 'Còn ${formatVnd(remaining)} ₫',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: exceeded
+                                    ? AppColors.error
+                                    : AppColors.primary,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(4),
+                          child: LinearProgressIndicator(
+                            value: progress,
+                            minHeight: 6,
+                            backgroundColor: AppColors.surfaceContainer,
+                            valueColor: AlwaysStoppedAnimation<Color>(
+                              exceeded ? AppColors.error : AppColors.primary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ],
+            if (budgets.length > 3)
+              Text(
+                'Còn ${budgets.length - 3} danh mục khác trong mục Quản lý.',
+                style: const TextStyle(
+                  fontSize: 11,
+                  color: AppColors.onSurfaceVariant,
+                ),
+              ),
+          ],
+        ],
       ),
     );
   }

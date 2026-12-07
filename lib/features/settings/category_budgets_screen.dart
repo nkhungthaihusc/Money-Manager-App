@@ -52,12 +52,13 @@ class _CategoryBudgetsScreenState extends State<CategoryBudgetsScreen> {
         );
       }
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         TopNoticeHost.show(
           context,
           'Không thể cập nhật ngân sách.',
           isError: true,
         );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }

@@ -5,6 +5,8 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:money_manager_app/app/app_state.dart';
+import 'package:money_manager_app/features/settings/models/category.dart';
+import 'package:money_manager_app/features/settings/models/category_budget.dart';
 import 'package:money_manager_app/features/settings/settings_screen.dart';
 import 'package:money_manager_app/features/settings/user_guide_screen.dart';
 import 'package:money_manager_app/features/settings/widgets/balance_edit_dialog.dart';
@@ -410,6 +412,140 @@ void main() {
     expect(state.expenseCategories.last.name, 'Học tập');
     expect(find.text('Học tập'), findsOneWidget);
   });
+
+  testWidgets(
+    'Transactions support selecting and editing payment method',
+    (tester) async {
+      final state = AppState();
+      await tester.pumpWidget(MoneyManagerApp(state: state));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Ghi thu chi'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Chuyển khoản'));
+      await tester.pumpAndSettle();
+
+      final digit = find.descendant(
+        of: find.byType(AddTransactionScreen),
+        matching: find.text('5'),
+      );
+      await tester.ensureVisible(digit);
+      await tester.tap(digit);
+      await tester.pumpAndSettle();
+
+      final save = find.text('Lưu giao dịch');
+      await tester.ensureVisible(save);
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+
+      expect(state.transactions.single.paymentMethod, 'Chuyển khoản');
+
+      await tester.tap(find.text('Lịch sử'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Ăn uống').last);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Thẻ'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Lưu thay đổi'));
+      await tester.tap(find.text('Lưu thay đổi'));
+      await tester.pumpAndSettle();
+
+      expect(state.transactions.single.paymentMethod, 'Thẻ');
+    },
+  );
+
+  testWidgets(
+    'Custom categories can be renamed and deleted from settings',
+    (tester) async {
+      final state = AppState();
+      await state.addCategory(
+        CategoryItem.custom(id: 'study', name: 'Học tập', isExpense: true),
+      );
+      await state.addTransaction(
+        TransactionItem(
+          id: 'tx_study',
+          title: 'Sách',
+          amount: 50000,
+          isExpense: true,
+          category: 'Học tập',
+          dateTime: DateTime.now(),
+        ),
+      );
+
+      await tester.pumpWidget(MoneyManagerApp(state: state));
+      await tester.tap(find.byTooltip('Cài đặt'));
+      await tester.pumpAndSettle();
+
+      final moreButton = find.byTooltip('Tùy chỉnh danh mục Học tập');
+      await tester.ensureVisible(moreButton);
+      await tester.tap(moreButton);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Đổi tên danh mục'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'Khóa học');
+      await tester.tap(find.text('Lưu'));
+      await tester.pumpAndSettle();
+
+      expect(state.expenseCategories.last.name, 'Khóa học');
+      expect(state.transactions.single.category, 'Khóa học');
+
+      final renamedMore = find.byTooltip('Tùy chỉnh danh mục Khóa học');
+      await tester.ensureVisible(renamedMore);
+      await tester.tap(renamedMore);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Xóa danh mục'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Xóa'));
+      await tester.pumpAndSettle();
+
+      expect(state.expenseCategories.any((c) => c.id == 'study'), isFalse);
+    },
+  );
+
+  testWidgets(
+    'Overview and reports show budgets, dynamic period label, and no PDF/Share',
+    (tester) async {
+      final now = DateTime.now();
+      final state = AppState();
+      await state.saveBudget(
+        const CategoryBudget(categoryId: 'food', limit: 100000),
+      );
+      await state.addTransaction(
+        TransactionItem(
+          id: 'over',
+          title: 'Tiệc',
+          amount: 150000,
+          isExpense: true,
+          category: 'Ăn uống',
+          dateTime: now,
+        ),
+      );
+
+      await tester.pumpWidget(MoneyManagerApp(state: state));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Ngân sách tháng ${now.month}'), findsOneWidget);
+      expect(find.text('Vượt 50.000 ₫'), findsOneWidget);
+
+      await tester.tap(find.text('Báo cáo'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('01/10 - 31/10'), findsNothing);
+      expect(find.text('${now.day}/${now.month}/${now.year}'), findsOneWidget);
+      expect(find.text('Xuất báo cáo PDF'), findsNothing);
+      expect(find.text('Chia sẻ'), findsNothing);
+
+      await tester.tap(find.text('Tháng'));
+      await tester.pumpAndSettle();
+      expect(find.text('Tháng ${now.month}/${now.year}'), findsWidgets);
+      expect(find.text('Vượt 50.000 ₫'), findsOneWidget);
+      expect(find.text('Cảnh báo vượt hạn mức'), findsOneWidget);
+    },
+  );
 }
 
 class _BackupFilePicker extends FilePickerPlatform {

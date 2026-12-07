@@ -34,8 +34,7 @@ class UserGuideScreen extends StatelessWidget {
       icon: Icons.bar_chart_outlined,
       title: 'Xem báo cáo theo kỳ',
       steps: [
-        'Mở Báo cáo và chọn Ngày, Tháng hoặc Khoảng ngày để xem tổng thu, tổng chi, chênh lệch và chi theo danh mục.',
-        'Các nút Xuất báo cáo PDF và Chia sẻ hiện chỉ hiện thông báo.',
+        'Mở Báo cáo và chọn Ngày, Tháng hoặc Khoảng ngày để xem tổng thu, tổng chi, chênh lệch, chi theo danh mục và tiến độ ngân sách tháng.',
       ],
     ),
     (

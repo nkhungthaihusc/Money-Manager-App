@@ -88,10 +88,10 @@ class _MainScreenState extends State<MainScreen> {
       // Custom Bottom Navigation Bar matching Stitch styling
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
-          color: AppColors.surface.withOpacity(0.95),
+          color: AppColors.surface.withValues(alpha: 0.95),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.04),
+              color: Colors.black.withValues(alpha: 0.04),
               blurRadius: 12,
               offset: const Offset(0, -2),
             ),

@@ -25,19 +25,21 @@ class _BackupScreenState extends State<BackupScreen> {
     try {
       await action();
     } on FormatException {
-      if (mounted)
+      if (mounted) {
         TopNoticeHost.show(
           context,
           'Tệp sao lưu JSON không hợp lệ.',
           isError: true,
         );
+      }
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         TopNoticeHost.show(
           context,
           'Không thể xử lý tệp sao lưu.',
           isError: true,
         );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }

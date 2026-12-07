@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:money_manager_app/app/app_state.dart';
 import 'package:money_manager_app/features/reports/widgets/donut_chart_painter.dart';
+import 'package:money_manager_app/features/settings/models/category.dart';
+import 'package:money_manager_app/features/settings/models/category_budget.dart';
 import 'package:money_manager_app/features/settings/settings_screen.dart';
 import 'package:money_manager_app/shared/formatting/currency_formatter.dart';
 import 'package:money_manager_app/shared/theme/app_colors.dart';
 import 'package:money_manager_app/shared/widgets/day_selector.dart';
-import 'package:money_manager_app/shared/widgets/top_notice.dart';
 
 class ReportScreen extends StatefulWidget {
   final AppState state;
@@ -48,8 +49,9 @@ class _ReportScreenState extends State<ReportScreen> {
     for (final transaction in state.transactions) {
       final transactionDay = DateUtils.dateOnly(transaction.dateTime);
       if (transactionDay.isBefore(firstDay) ||
-          !transactionDay.isBefore(endExclusive))
+          !transactionDay.isBefore(endExclusive)) {
         continue;
+      }
       if (transaction.isExpense) {
         totalExpense += transaction.amount;
         expenseCount++;
@@ -76,6 +78,26 @@ class _ReportScreenState extends State<ReportScreen> {
     final categories = {
       for (final item in state.expenseCategories) item.name: item,
     };
+    final periodLabel = switch (_period) {
+      _ReportPeriod.day => _dateLabel(firstDay),
+      _ReportPeriod.month => 'Tháng ${month.month}/${month.year}',
+      _ReportPeriod.range => '${_dateLabel(firstDay)} – ${_dateLabel(lastDay)}',
+    };
+    final monthlyBudgets = _period == _ReportPeriod.month
+        ? _collectBudgets(state, month)
+        : const <({CategoryItem category, CategoryBudget budget, int spent})>[];
+    final tip = _buildReportTip(
+      totalIncome: totalIncome,
+      totalExpense: totalExpense,
+      surplus: surplus,
+      surplusPct: surplusPct,
+      topExpenseCategory: sortedExpenses.isEmpty
+          ? null
+          : sortedExpenses.first.key,
+      exceededBudgets: monthlyBudgets
+          .where((item) => item.spent > item.budget.limit)
+          .toList(),
+    );
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -217,7 +239,7 @@ class _ReportScreenState extends State<ReportScreen> {
                       borderRadius: BorderRadius.circular(16),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withOpacity(0.02),
+                          color: Colors.black.withValues(alpha: 0.02),
                           blurRadius: 10,
                           offset: const Offset(0, 2),
                         ),
@@ -225,10 +247,10 @@ class _ReportScreenState extends State<ReportScreen> {
                     ),
                     child: Column(
                       children: [
-                        const Row(
+                        Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Row(
+                            const Row(
                               children: [
                                 Icon(
                                   Icons.account_balance_wallet,
@@ -247,8 +269,8 @@ class _ReportScreenState extends State<ReportScreen> {
                               ],
                             ),
                             Text(
-                              '01/10 - 31/10',
-                              style: TextStyle(
+                              periodLabel,
+                              style: const TextStyle(
                                 fontSize: 11,
                                 color: AppColors.onSurfaceVariant,
                               ),
@@ -365,8 +387,8 @@ class _ReportScreenState extends State<ReportScreen> {
                               child: Container(
                                 padding: const EdgeInsets.all(10),
                                 decoration: BoxDecoration(
-                                  color: AppColors.primaryFixed.withOpacity(
-                                    0.35,
+                                  color: AppColors.primaryFixed.withValues(
+                                    alpha: 0.35,
                                   ),
                                   borderRadius: BorderRadius.circular(10),
                                 ),
@@ -428,7 +450,7 @@ class _ReportScreenState extends State<ReportScreen> {
                       borderRadius: BorderRadius.circular(16),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withOpacity(0.02),
+                          color: Colors.black.withValues(alpha: 0.02),
                           blurRadius: 10,
                           offset: const Offset(0, 2),
                         ),
@@ -603,7 +625,7 @@ class _ReportScreenState extends State<ReportScreen> {
                       borderRadius: BorderRadius.circular(16),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withOpacity(0.02),
+                          color: Colors.black.withValues(alpha: 0.02),
                           blurRadius: 10,
                           offset: const Offset(0, 2),
                         ),
@@ -667,19 +689,24 @@ class _ReportScreenState extends State<ReportScreen> {
                   ),
                   const SizedBox(height: 12),
 
-                  // Family Ledger Mindful Tip & Export Card
+                  if (monthlyBudgets.isNotEmpty) ...[
+                    _buildBudgetSection(month, monthlyBudgets),
+                    const SizedBox(height: 12),
+                  ],
+
+                  // Dynamic Ledger Insight Card
                   Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: AppColors.surfaceContainerHigh.withOpacity(0.6),
+                      color: AppColors.surfaceContainerHigh.withValues(alpha: 0.6),
                       borderRadius: BorderRadius.circular(16),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Row(
+                        Row(
                           children: [
-                            CircleAvatar(
+                            const CircleAvatar(
                               radius: 14,
                               backgroundColor: AppColors.primaryContainer,
                               child: Icon(
@@ -688,79 +715,27 @@ class _ReportScreenState extends State<ReportScreen> {
                                 color: Colors.white,
                               ),
                             ),
-                            SizedBox(width: 8),
-                            Text(
-                              'Gợi ý cho tuần tới',
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.onSurface,
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                tip.title,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.onSurface,
+                                ),
                               ),
                             ),
                           ],
                         ),
                         const SizedBox(height: 6),
-                        const Text(
-                          'Mức chi tiêu của bạn đang được tối ưu rất xuất sắc. Bạn có thể dự trù thêm ngân sách mua sắm hoặc chuẩn bị quỹ dự phòng khẩn cấp cho gia đình.',
-                          style: TextStyle(
+                        Text(
+                          tip.body,
+                          style: const TextStyle(
                             fontSize: 11,
                             height: 1.4,
                             color: AppColors.onSurfaceVariant,
                           ),
-                        ),
-                        const SizedBox(height: 12),
-                        Row(
-                          children: [
-                            ElevatedButton.icon(
-                              onPressed: () {
-                                TopNoticeHost.show(
-                                  context,
-                                  'Tính năng xuất PDF đang được chuẩn bị',
-                                );
-                              },
-                              icon: const Icon(Icons.file_download, size: 16),
-                              label: const Text('Xuất báo cáo PDF'),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor:
-                                    AppColors.surfaceContainerLowest,
-                                foregroundColor: AppColors.primary,
-                                elevation: 1,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 8,
-                                ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                textStyle: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            TextButton.icon(
-                              onPressed: () {
-                                TopNoticeHost.show(
-                                  context,
-                                  'Chia sẻ báo cáo tài chính gia đình',
-                                );
-                              },
-                              icon: const Icon(Icons.share, size: 16),
-                              label: const Text('Chia sẻ'),
-                              style: TextButton.styleFrom(
-                                foregroundColor: AppColors.onSurfaceVariant,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 8,
-                                ),
-                                textStyle: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          ],
                         ),
                       ],
                     ),
@@ -769,6 +744,213 @@ class _ReportScreenState extends State<ReportScreen> {
               ),
             ),
           ),
+        ],
+      ),
+    );
+  }
+
+  List<({CategoryItem category, CategoryBudget budget, int spent})>
+  _collectBudgets(AppState state, DateTime month) {
+    final items =
+        <({CategoryItem category, CategoryBudget budget, int spent})>[];
+    for (final category in state.expenseCategories) {
+      final budget = state.effectiveBudget(category.id, month);
+      if (budget == null) {
+        continue;
+      }
+      items.add((
+        category: category,
+        budget: budget,
+        spent: state.spentForCategory(category.name, month),
+      ));
+    }
+    items.sort(
+      (a, b) => (b.spent / b.budget.limit).compareTo(a.spent / a.budget.limit),
+    );
+    return items;
+  }
+
+  ({String title, String body}) _buildReportTip({
+    required int totalIncome,
+    required int totalExpense,
+    required int surplus,
+    required int surplusPct,
+    required String? topExpenseCategory,
+    required List<({CategoryItem category, CategoryBudget budget, int spent})>
+    exceededBudgets,
+  }) {
+    if (exceededBudgets.isNotEmpty) {
+      final top = exceededBudgets.first;
+      final over = top.spent - top.budget.limit;
+      return (
+        title: 'Cảnh báo vượt hạn mức',
+        body:
+            'Danh mục ${top.category.name} đã vượt hạn mức ${formatVnd(over)} ₫'
+            '${exceededBudgets.length > 1 ? ' (và ${exceededBudgets.length - 1} danh mục khác)' : ''}. '
+            'Hãy cân nhắc giảm bớt khoản chi ở nhóm này.',
+      );
+    }
+    if (totalIncome == 0 && totalExpense == 0) {
+      return (
+        title: 'Chưa có dữ liệu trong kỳ',
+        body:
+            'Ghi lại các khoản thu và chi trong kỳ này để xem phân tích cơ cấu dòng tiền và phân bổ theo danh mục.',
+      );
+    }
+    if (surplus < 0) {
+      return (
+        title: 'Cần cân đối lại chi tiêu',
+        body:
+            'Chi tiêu kỳ này đang vượt thu nhập ${formatVnd(surplus.abs())} ₫'
+            '${topExpenseCategory != null ? ', cao nhất ở mục $topExpenseCategory' : ''}. '
+            'Hãy rà soát lại các khoản chi lớn.',
+      );
+    }
+    if (totalIncome == 0) {
+      return (
+        title: 'Theo dõi khoản chi trong kỳ',
+        body:
+            'Tổng chi kỳ này là ${formatVnd(totalExpense)} ₫'
+            '${topExpenseCategory != null ? ', tập trung nhiều nhất ở $topExpenseCategory' : ''}.',
+      );
+    }
+    if (surplusPct < 20) {
+      return (
+        title: 'Biên độ tiết kiệm còn mỏng',
+        body:
+            'Bạn giữ lại được $surplusPct% thu nhập kỳ này'
+            '${topExpenseCategory != null ? ' (chi nhiều nhất cho $topExpenseCategory)' : ''}. '
+            'Cân nhắc đặt hạn mức cho các danh mục chi chính.',
+      );
+    }
+    return (
+      title: 'Tình hình thu chi tích cực',
+      body:
+          'Bạn đã giữ lại được $surplusPct% thu nhập (${formatVnd(surplus)} ₫)'
+          '${topExpenseCategory != null ? ', mục chi lớn nhất là $topExpenseCategory' : ''}. '
+          'Tiếp tục duy trì nhịp chi tiêu này nhé!',
+    );
+  }
+
+  Widget _buildBudgetSection(
+    DateTime month,
+    List<({CategoryItem category, CategoryBudget budget, int spent})> items,
+  ) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.02),
+            blurRadius: 10,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Row(
+                children: [
+                  Icon(Icons.savings_outlined, size: 16, color: AppColors.primary),
+                  SizedBox(width: 6),
+                  Text(
+                    'Ngân sách theo danh mục',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.onSurface,
+                    ),
+                  ),
+                ],
+              ),
+              Text(
+                'Tháng ${month.month}/${month.year}',
+                style: const TextStyle(
+                  fontSize: 11,
+                  color: AppColors.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          for (final entry in items) ...[
+            Builder(
+              builder: (context) {
+                final remaining = entry.budget.limit - entry.spent;
+                final exceeded = remaining < 0;
+                final progress = (entry.spent / entry.budget.limit).clamp(
+                  0.0,
+                  1.0,
+                );
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            entry.category.icon,
+                            size: 16,
+                            color: entry.category.iconColor,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              entry.category.name,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.onSurface,
+                              ),
+                            ),
+                          ),
+                          Text(
+                            exceeded
+                                ? 'Vượt ${formatVnd(remaining.abs())} ₫'
+                                : 'Còn ${formatVnd(remaining)} ₫',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: exceeded
+                                  ? AppColors.error
+                                  : AppColors.primary,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(3),
+                        child: LinearProgressIndicator(
+                          value: progress,
+                          minHeight: 5,
+                          backgroundColor: AppColors.surfaceContainer,
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            exceeded ? AppColors.error : AppColors.primary,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Đã chi ${formatVnd(entry.spent)} / ${formatVnd(entry.budget.limit)} ₫',
+                        style: const TextStyle(
+                          fontSize: 10,
+                          color: AppColors.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ],
         ],
       ),
     );

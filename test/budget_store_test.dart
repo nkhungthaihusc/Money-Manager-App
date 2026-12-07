@@ -162,4 +162,80 @@ void main() {
       afterDelete.dispose();
     },
   );
+
+  test(
+    'Hive persists custom category rename with transactions and delete cleans budgets',
+    () async {
+      final directory = await Directory.systemTemp.createTemp(
+        'category_crud_test_',
+      );
+      Hive.init(directory.path);
+      addTearDown(() async {
+        await Hive.close();
+        await directory.delete(recursive: true);
+      });
+
+      Future<AppState> openState() async => AppState(
+        store: BudgetStore(await Hive.openBox<dynamic>(BudgetStore.boxName)),
+      );
+
+      final state = await openState();
+      final study = CategoryItem.custom(
+        id: 'study',
+        name: 'Học tập',
+        isExpense: true,
+      );
+      await state.addCategory(study);
+      await state.addTransaction(
+        TransactionItem(
+          id: 'tx1',
+          title: 'Mua sách',
+          amount: 120000,
+          isExpense: true,
+          category: 'Học tập',
+          dateTime: DateTime(2026, 12, 1),
+        ),
+      );
+      await state.saveBudget(
+        const CategoryBudget(categoryId: 'study', limit: 500000),
+      );
+
+      await expectLater(
+        state.updateCategory(CategoryItem.defaultExpenseCategories.first),
+        throwsStateError,
+      );
+      await expectLater(state.deleteCategory('food'), throwsStateError);
+
+      await state.updateCategory(
+        CategoryItem.custom(
+          id: 'study',
+          name: 'Đào tạo',
+          isExpense: true,
+        ),
+      );
+      expect(state.transactions.single.category, 'Đào tạo');
+      expect(state.spentForCategory('Đào tạo', DateTime(2026, 12)), 120000);
+
+      state.dispose();
+      await Hive.close();
+
+      final reopened = await openState();
+      expect(reopened.expenseCategories.last.name, 'Đào tạo');
+      expect(reopened.transactions.single.category, 'Đào tạo');
+      expect(reopened.effectiveBudget('study', DateTime(2026, 12))?.limit, 500000);
+
+      await reopened.deleteCategory('study');
+      reopened.dispose();
+      await Hive.close();
+
+      final afterDelete = await openState();
+      expect(
+        afterDelete.expenseCategories.any((item) => item.id == 'study'),
+        isFalse,
+      );
+      expect(afterDelete.effectiveBudget('study', DateTime(2026, 12)), isNull);
+      expect(afterDelete.transactions.single.category, 'Đào tạo');
+      afterDelete.dispose();
+    },
+  );
 }

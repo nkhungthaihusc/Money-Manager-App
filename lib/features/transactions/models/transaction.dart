@@ -1,4 +1,11 @@
 class TransactionItem {
+  static const List<String> defaultPaymentMethods = [
+    'Tiền mặt',
+    'Chuyển khoản',
+    'Thẻ',
+    'Ví điện tử',
+  ];
+
   final String id;
   final String title;
   final int amount;

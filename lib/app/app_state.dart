@@ -113,9 +113,110 @@ class AppState extends ChangeNotifier {
     return undo;
   }
 
+  static final Set<String> _defaultCategoryIds = {
+    ...CategoryItem.defaultExpenseCategories.map((item) => item.id),
+    ...CategoryItem.defaultIncomeCategories.map((item) => item.id),
+  };
+
+  bool isDefaultCategory(String id) => _defaultCategoryIds.contains(id);
+
   Future<void> addCategory(CategoryItem category) => _write(() async {
-    await _store?.saveCategory(category);
-    _categoriesFor(category).add(category);
+    final trimmed = category.name.trim();
+    if (trimmed.isEmpty) {
+      throw ArgumentError('Category name must not be empty');
+    }
+    final list = _categoriesFor(category);
+    final duplicate = list.any(
+      (item) => item.name.toLowerCase() == trimmed.toLowerCase(),
+    );
+    if (duplicate) {
+      throw StateError('Duplicate category name');
+    }
+    final normalized = CategoryItem(
+      id: category.id,
+      name: trimmed,
+      subtitle: category.subtitle,
+      icon: category.icon,
+      backgroundColor: category.backgroundColor,
+      iconColor: category.iconColor,
+      isExpense: category.isExpense,
+    );
+    await _store?.saveCategory(normalized);
+    list.add(normalized);
+    return true;
+  });
+
+  Future<void> updateCategory(CategoryItem updated) => _write(() async {
+    if (isDefaultCategory(updated.id)) {
+      throw StateError('Default categories cannot be modified');
+    }
+    final trimmed = updated.name.trim();
+    if (trimmed.isEmpty) {
+      throw ArgumentError('Category name must not be empty');
+    }
+    final list = _categoriesFor(updated);
+    final index = list.indexWhere((item) => item.id == updated.id);
+    if (index == -1) {
+      return false;
+    }
+    final duplicate = list.any(
+      (item) =>
+          item.id != updated.id &&
+          item.name.toLowerCase() == trimmed.toLowerCase(),
+    );
+    if (duplicate) {
+      throw StateError('Duplicate category name');
+    }
+    final previous = list[index];
+    final normalized = CategoryItem(
+      id: updated.id,
+      name: trimmed,
+      subtitle: updated.subtitle,
+      icon: updated.icon,
+      backgroundColor: updated.backgroundColor,
+      iconColor: updated.iconColor,
+      isExpense: updated.isExpense,
+    );
+    await _store?.saveCategory(normalized);
+    list[index] = normalized;
+    if (previous.name != trimmed) {
+      for (var i = 0; i < _transactions.length; i++) {
+        final tx = _transactions[i];
+        if (tx.isExpense == previous.isExpense && tx.category == previous.name) {
+          final renamedTx = tx.copyWith(category: trimmed);
+          await _store?.saveTransaction(renamedTx);
+          _transactions[i] = renamedTx;
+        }
+      }
+    }
+    return true;
+  });
+
+  Future<void> deleteCategory(String id) => _write(() async {
+    if (isDefaultCategory(id)) {
+      throw StateError('Default categories cannot be deleted');
+    }
+    var removed = false;
+    for (final list in [_expenseCategories, _incomeCategories]) {
+      final index = list.indexWhere((item) => item.id == id);
+      if (index != -1) {
+        await _store?.deleteCategory(id);
+        list.removeAt(index);
+        removed = true;
+        break;
+      }
+    }
+    if (!removed) {
+      return false;
+    }
+    final relatedBudgetKeys = _budgets.entries
+        .where((entry) => entry.value.categoryId == id)
+        .map((entry) => entry.key)
+        .toList();
+    for (final key in relatedBudgetKeys) {
+      await _store?.deleteBudget(key);
+      _budgets.remove(key);
+    }
     return true;
   });
 

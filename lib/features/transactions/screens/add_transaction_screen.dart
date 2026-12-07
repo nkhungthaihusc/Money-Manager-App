@@ -21,6 +21,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   bool _isExpense = true;
   String _rawAmount = '0';
   String _selectedCategory = 'Ăn uống';
+  String _selectedPaymentMethod = TransactionItem.defaultPaymentMethods.first;
   final TextEditingController _noteController = TextEditingController();
   DateTime _selectedDate = DateTime.now();
   bool _isSaving = false;
@@ -79,14 +80,21 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       return;
     }
 
+    final categories = _isExpense
+        ? widget.state.expenseCategories
+        : widget.state.incomeCategories;
+    final categoryName = categories.any((c) => c.name == _selectedCategory)
+        ? _selectedCategory
+        : categories.first.name;
+
     setState(() => _isSaving = true);
     final newTx = TransactionItem(
       id: 'tx_${DateTime.now().microsecondsSinceEpoch}',
-      title: _noteController.text.trim().isEmpty ? _selectedCategory : _noteController.text.trim(),
+      title: _noteController.text.trim().isEmpty ? categoryName : _noteController.text.trim(),
       amount: _amountInt,
       isExpense: _isExpense,
-      category: _selectedCategory,
-      paymentMethod: 'Tiền mặt',
+      category: categoryName,
+      paymentMethod: _selectedPaymentMethod,
       dateTime: _selectedDate,
       note: _noteController.text.trim(),
     );
@@ -114,11 +122,14 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     final categories = _isExpense
         ? widget.state.expenseCategories
         : widget.state.incomeCategories;
+    final selectedCategory = categories.any((c) => c.name == _selectedCategory)
+        ? _selectedCategory
+        : categories.first.name;
 
     String? budgetHint;
     if (_isExpense) {
       for (final category in categories) {
-        if (category.name != _selectedCategory) continue;
+        if (category.name != selectedCategory) continue;
         final budget = widget.state.effectiveBudget(category.id, _selectedDate);
         if (budget == null) break;
         final spent = widget.state.spentForCategory(category.name, _selectedDate);
@@ -199,9 +210,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                       color: AppColors.surfaceContainerHigh,
                       borderRadius: BorderRadius.circular(16),
                     ),
-                    child: const Text(
-                      'Ví tiền mặt',
-                      style: TextStyle(fontSize: 11, color: AppColors.onSurfaceVariant),
+                    child: Text(
+                      _selectedPaymentMethod,
+                      style: const TextStyle(fontSize: 11, color: AppColors.onSurfaceVariant),
                     ),
                   ),
                 ],
@@ -233,7 +244,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                             boxShadow: _isExpense
                                 ? [
                                     BoxShadow(
-                                      color: Colors.black.withOpacity(0.08),
+                                      color: Colors.black.withValues(alpha: 0.08),
                                       blurRadius: 4,
                                       offset: const Offset(0, 1),
                                     )
@@ -278,7 +289,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                             boxShadow: !_isExpense
                                 ? [
                                     BoxShadow(
-                                      color: Colors.black.withOpacity(0.08),
+                                      color: Colors.black.withValues(alpha: 0.08),
                                       blurRadius: 4,
                                       offset: const Offset(0, 1),
                                     )
@@ -320,7 +331,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                   borderRadius: BorderRadius.circular(16),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.02),
+                      color: Colors.black.withValues(alpha: 0.02),
                       blurRadius: 10,
                       offset: const Offset(0, 2),
                     ),
@@ -384,7 +395,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                   borderRadius: BorderRadius.circular(16),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.02),
+                      color: Colors.black.withValues(alpha: 0.02),
                       blurRadius: 10,
                       offset: const Offset(0, 2),
                     ),
@@ -496,7 +507,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                         separatorBuilder: (ctx, i) => const SizedBox(width: 8),
                         itemBuilder: (ctx, i) {
                           final cat = categories[i];
-                          final isSelected = _selectedCategory == cat.name;
+                          final isSelected = selectedCategory == cat.name;
                           return GestureDetector(
                             onTap: () {
                               setState(() {
@@ -535,7 +546,62 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                     ),
                     const SizedBox(height: 12),
 
-                    // Field 3: Ghi chú
+                    // Field 3: Phương thức thanh toán
+                    const Text(
+                      'Phương thức',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      height: 36,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: TransactionItem.defaultPaymentMethods.length,
+                        separatorBuilder: (ctx, i) => const SizedBox(width: 8),
+                        itemBuilder: (ctx, i) {
+                          final method =
+                              TransactionItem.defaultPaymentMethods[i];
+                          final isSelected = _selectedPaymentMethod == method;
+                          return GestureDetector(
+                            onTap: () {
+                              setState(() {
+                                _selectedPaymentMethod = method;
+                              });
+                            },
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 180),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 7,
+                              ),
+                              decoration: BoxDecoration(
+                                color: isSelected
+                                    ? AppColors.primary
+                                    : AppColors.surfaceContainerHigh,
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Text(
+                                method,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: isSelected
+                                      ? Colors.white
+                                      : AppColors.onSurface,
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+
+                    // Field 4: Ghi chú
                     const Text(
                       'Ghi chú',
                       style: TextStyle(
@@ -607,7 +673,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                   borderRadius: BorderRadius.circular(16),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.02),
+                      color: Colors.black.withValues(alpha: 0.02),
                       blurRadius: 10,
                       offset: const Offset(0, 2),
                     ),

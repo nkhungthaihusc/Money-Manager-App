@@ -37,15 +37,21 @@ class _HistoryScreenState extends State<HistoryScreen> {
       if (!DateUtils.isSameDay(date, t.dateTime)) return false;
       if (_typeFilter == 'expense' && !t.isExpense) return false;
       if (_typeFilter == 'income' && t.isExpense) return false;
-      if (_categoryFilter != 'all' && t.category != _categoryFilter)
+      if (_categoryFilter != 'all' && t.category != _categoryFilter) {
         return false;
+      }
       final q = _searchController.text.trim().toLowerCase();
       if (q.isNotEmpty) {
         final matchTitle = t.title.toLowerCase().contains(q);
         final matchCategory = t.category.toLowerCase().contains(q);
         final matchAmount = t.amount.toString().contains(q);
         final matchNote = (t.note ?? '').toLowerCase().contains(q);
-        if (!matchTitle && !matchCategory && !matchAmount && !matchNote) {
+        final matchMethod = t.paymentMethod.toLowerCase().contains(q);
+        if (!matchTitle &&
+            !matchCategory &&
+            !matchAmount &&
+            !matchNote &&
+            !matchMethod) {
           return false;
         }
       }
@@ -168,7 +174,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       borderRadius: BorderRadius.circular(14),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withOpacity(0.02),
+                          color: Colors.black.withValues(alpha: 0.02),
                           blurRadius: 8,
                           offset: const Offset(0, 2),
                         ),
@@ -250,36 +256,18 @@ class _HistoryScreenState extends State<HistoryScreen> {
                           ),
                         ),
                         _buildCategoryFilterChip('all', 'Tất cả'),
-                        _buildCategoryFilterChip(
-                          'Ăn uống',
-                          'Ăn uống',
-                          icon: Icons.restaurant,
-                          iconColor: AppColors.secondary,
-                        ),
-                        _buildCategoryFilterChip(
-                          'Thu nhập thêm',
-                          'Thu nhập thêm',
-                          icon: Icons.payments,
-                          iconColor: AppColors.tertiary,
-                        ),
-                        _buildCategoryFilterChip(
-                          'Đi lại',
-                          'Đi lại',
-                          icon: Icons.directions_bus,
-                          iconColor: AppColors.primary,
-                        ),
-                        _buildCategoryFilterChip(
-                          'Mua sắm',
-                          'Mua sắm',
-                          icon: Icons.shopping_bag,
-                          iconColor: AppColors.outline,
-                        ),
-                        _buildCategoryFilterChip(
-                          'Hóa đơn',
-                          'Hóa đơn',
-                          icon: Icons.bolt,
-                          iconColor: AppColors.secondary,
-                        ),
+                        for (final cat in [
+                          if (_typeFilter != 'income')
+                            ...widget.state.expenseCategories,
+                          if (_typeFilter != 'expense')
+                            ...widget.state.incomeCategories,
+                        ])
+                          _buildCategoryFilterChip(
+                            cat.name,
+                            cat.name,
+                            icon: cat.icon,
+                            iconColor: cat.iconColor,
+                          ),
                       ],
                     ),
                   ),
@@ -460,7 +448,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                                 borderRadius: BorderRadius.circular(16),
                                 boxShadow: [
                                   BoxShadow(
-                                    color: Colors.black.withOpacity(0.02),
+                                    color: Colors.black.withValues(alpha: 0.02),
                                     blurRadius: 8,
                                     offset: const Offset(0, 2),
                                   ),
@@ -532,7 +520,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
           borderRadius: BorderRadius.circular(20),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.02),
+              color: Colors.black.withValues(alpha: 0.02),
               blurRadius: 4,
               offset: const Offset(0, 1),
             ),

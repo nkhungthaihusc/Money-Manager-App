@@ -30,7 +30,7 @@ Bạn cũng có thể mở chi tiết trực tiếp từ **Giao dịch gần đ�
 
 ## Xem báo cáo
 
-Mở **Báo cáo** và chọn **Ngày**, **Tháng** hoặc **Khoảng ngày**. App tính tổng thu, tổng chi, chênh lệch và phân bổ chi cho kỳ đang xem. **Xuất báo cáo PDF** và **Chia sẻ** hiện chỉ hiển thị thông báo.
+Mở **Báo cáo** và chọn **Ngày**, **Tháng** hoặc **Khoảng ngày**. App tính tổng thu, tổng chi, chênh lệch, phân bổ chi và theo dõi ngân sách tháng cho kỳ đang xem.
 
 ## Thêm danh mục riêng
 
