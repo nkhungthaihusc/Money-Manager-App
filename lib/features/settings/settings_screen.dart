@@ -12,10 +12,7 @@ import 'package:money_manager_app/shared/widgets/top_notice.dart';
 class SettingsScreen extends StatefulWidget {
   final AppState state;
 
-  const SettingsScreen({
-    super.key,
-    required this.state,
-  });
+  const SettingsScreen({super.key, required this.state});
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -32,8 +29,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Widget _buildSettings(BuildContext context) {
     final state = widget.state;
-    final categories = _isExpenseTab ? state.expenseCategories : state.incomeCategories;
-    final totalCategories = state.expenseCategories.length + state.incomeCategories.length;
+    final categories = _isExpenseTab
+        ? state.expenseCategories
+        : state.incomeCategories;
+    final totalCategories =
+        state.expenseCategories.length + state.incomeCategories.length;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -67,17 +67,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     leading: const Icon(Icons.savings_outlined),
                     title: const Text('Ngân sách theo danh mục'),
                     trailing: const Icon(Icons.chevron_right),
-                    onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                      builder: (context) => CategoryBudgetsScreen(state: state),
-                    )),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (context) =>
+                            CategoryBudgetsScreen(state: state),
+                      ),
+                    ),
                   ),
                   ListTile(
                     leading: const Icon(Icons.backup_outlined),
                     title: const Text('Sao lưu và khôi phục'),
                     trailing: const Icon(Icons.chevron_right),
-                    onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                      builder: (context) => BackupScreen(state: state),
-                    )),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (context) => BackupScreen(state: state),
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -87,7 +92,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
               margin: EdgeInsets.zero,
               clipBehavior: Clip.antiAlias,
               child: ListTile(
-                leading: const Icon(Icons.help_outline, color: AppColors.primary),
+                leading: const Icon(
+                  Icons.help_outline,
+                  color: AppColors.primary,
+                ),
                 title: const Text('Hướng dẫn sử dụng'),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.of(context).push(
@@ -158,7 +166,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               color: AppColors.surfaceContainerHigh,
                               borderRadius: BorderRadius.circular(12),
                             ),
-                            child: const Icon(Icons.savings, color: AppColors.primary, size: 24),
+                            child: const Icon(
+                              Icons.savings,
+                              color: AppColors.primary,
+                              size: 24,
+                            ),
                           ),
                           const SizedBox(width: 12),
                           Column(
@@ -166,7 +178,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             children: [
                               const Text(
                                 'Số dư ban đầu',
-                                style: TextStyle(fontSize: 11, color: AppColors.onSurfaceVariant),
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: AppColors.onSurfaceVariant,
+                                ),
                               ),
                               Row(
                                 crossAxisAlignment: CrossAxisAlignment.baseline,
@@ -200,16 +215,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           BalanceEditDialog.show(
                             context,
                             currentBalance: state.initialBalance,
-                            onSave: (newBal) => state.updateInitialBalance(newBal),
+                            onSave: (newBal) =>
+                                state.updateInitialBalance(newBal),
                           );
                         },
                         icon: const Icon(Icons.edit, size: 14),
                         label: const Text('Sửa'),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: AppColors.primary,
-                          side: const BorderSide(color: AppColors.surfaceContainerHigh),
+                          side: const BorderSide(
+                            color: AppColors.surfaceContainerHigh,
+                          ),
                           backgroundColor: AppColors.surfaceContainer,
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 6,
+                          ),
                           visualDensity: VisualDensity.compact,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(20),
@@ -231,7 +252,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       children: [
                         const Row(
                           children: [
-                            Icon(Icons.calculate, size: 15, color: AppColors.primary),
+                            Icon(
+                              Icons.calculate,
+                              size: 15,
+                              color: AppColors.primary,
+                            ),
                             SizedBox(width: 6),
                             Text(
                               'Công thức kết chuyển số dư',
@@ -254,23 +279,37 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             children: [
                               const TextSpan(text: 'Tổng số dư hiện tại = '),
                               TextSpan(
-                                text: '${formatSignedVnd(state.initialBalance)} ₫',
-                                style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.onSurface),
+                                text:
+                                    '${formatSignedVnd(state.initialBalance)} ₫',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.onSurface,
+                                ),
                               ),
                               const TextSpan(text: ' (gốc) + '),
                               TextSpan(
                                 text: '${formatVnd(state.totalIncome)} ₫',
-                                style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.tertiary),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.tertiary,
+                                ),
                               ),
                               const TextSpan(text: ' (thu) − '),
                               TextSpan(
                                 text: '${formatVnd(state.totalExpense)} ₫',
-                                style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.secondary),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.secondary,
+                                ),
                               ),
                               const TextSpan(text: ' (chi) = '),
                               TextSpan(
-                                text: '${formatSignedVnd(state.currentBalance)} ₫',
-                                style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.primary),
+                                text:
+                                    '${formatSignedVnd(state.currentBalance)} ₫',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.primary,
+                                ),
                               ),
                               const TextSpan(text: '.'),
                             ],
@@ -301,12 +340,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                     Text(
                       'Phân bổ chi tiêu & thu nhập rõ ràng',
-                      style: TextStyle(fontSize: 11, color: AppColors.onSurfaceVariant),
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: AppColors.onSurfaceVariant,
+                      ),
                     ),
                   ],
                 ),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
                   decoration: BoxDecoration(
                     color: AppColors.primaryFixed,
                     borderRadius: BorderRadius.circular(10),
@@ -339,7 +384,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       child: Container(
                         padding: const EdgeInsets.symmetric(vertical: 9),
                         decoration: BoxDecoration(
-                          color: _isExpenseTab ? AppColors.surfaceContainerLowest : Colors.transparent,
+                          color: _isExpenseTab
+                              ? AppColors.surfaceContainerLowest
+                              : Colors.transparent,
                           borderRadius: BorderRadius.circular(10),
                           boxShadow: _isExpenseTab
                               ? [
@@ -347,7 +394,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                     color: Colors.black.withOpacity(0.04),
                                     blurRadius: 4,
                                     offset: const Offset(0, 1),
-                                  )
+                                  ),
                                 ]
                               : null,
                         ),
@@ -357,7 +404,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             Icon(
                               Icons.arrow_circle_down,
                               size: 16,
-                              color: _isExpenseTab ? AppColors.secondary : AppColors.onSurfaceVariant,
+                              color: _isExpenseTab
+                                  ? AppColors.secondary
+                                  : AppColors.onSurfaceVariant,
                             ),
                             const SizedBox(width: 6),
                             Text(
@@ -365,7 +414,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
-                                color: _isExpenseTab ? AppColors.secondary : AppColors.onSurfaceVariant,
+                                color: _isExpenseTab
+                                    ? AppColors.secondary
+                                    : AppColors.onSurfaceVariant,
                               ),
                             ),
                           ],
@@ -379,7 +430,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       child: Container(
                         padding: const EdgeInsets.symmetric(vertical: 9),
                         decoration: BoxDecoration(
-                          color: !_isExpenseTab ? AppColors.surfaceContainerLowest : Colors.transparent,
+                          color: !_isExpenseTab
+                              ? AppColors.surfaceContainerLowest
+                              : Colors.transparent,
                           borderRadius: BorderRadius.circular(10),
                           boxShadow: !_isExpenseTab
                               ? [
@@ -387,7 +440,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                     color: Colors.black.withOpacity(0.04),
                                     blurRadius: 4,
                                     offset: const Offset(0, 1),
-                                  )
+                                  ),
                                 ]
                               : null,
                         ),
@@ -397,7 +450,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             Icon(
                               Icons.arrow_circle_up,
                               size: 16,
-                              color: !_isExpenseTab ? AppColors.tertiary : AppColors.onSurfaceVariant,
+                              color: !_isExpenseTab
+                                  ? AppColors.tertiary
+                                  : AppColors.onSurfaceVariant,
                             ),
                             const SizedBox(width: 6),
                             Text(
@@ -405,7 +460,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
-                                color: !_isExpenseTab ? AppColors.tertiary : AppColors.onSurfaceVariant,
+                                color: !_isExpenseTab
+                                    ? AppColors.tertiary
+                                    : AppColors.onSurfaceVariant,
                               ),
                             ),
                           ],
@@ -427,7 +484,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
               itemBuilder: (ctx, i) {
                 final cat = categories[i];
                 return Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
                   decoration: BoxDecoration(
                     color: AppColors.surfaceContainerLowest,
                     borderRadius: BorderRadius.circular(14),
@@ -480,7 +540,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             'Tùy chỉnh danh mục: ${cat.name}',
                           );
                         },
-                        icon: const Icon(Icons.more_vert, size: 18, color: AppColors.outline),
+                        icon: const Icon(
+                          Icons.more_vert,
+                          size: 18,
+                          color: AppColors.outline,
+                        ),
                         visualDensity: VisualDensity.compact,
                       ),
                     ],
@@ -505,7 +569,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
-                textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                textStyle: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
             const SizedBox(height: 20),
@@ -525,7 +592,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       CircleAvatar(
                         radius: 13,
                         backgroundColor: AppColors.primaryFixed,
-                        child: Icon(Icons.lock, size: 14, color: AppColors.primary),
+                        child: Icon(
+                          Icons.lock,
+                          size: 14,
+                          color: AppColors.primary,
+                        ),
                       ),
                       SizedBox(width: 8),
                       Text(
@@ -552,24 +623,41 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     children: [
                       Row(
                         children: [
-                          Icon(Icons.offline_pin, size: 14, color: AppColors.primary),
+                          Icon(
+                            Icons.offline_pin,
+                            size: 14,
+                            color: AppColors.primary,
+                          ),
                           SizedBox(width: 4),
                           Text(
                             'Hoạt động ngoại tuyến 100%',
-                            style: TextStyle(fontSize: 11, color: AppColors.primary),
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: AppColors.primary,
+                            ),
                           ),
                         ],
                       ),
                       SizedBox(width: 8),
-                      Text('•', style: TextStyle(color: AppColors.outlineVariant)),
+                      Text(
+                        '•',
+                        style: TextStyle(color: AppColors.outlineVariant),
+                      ),
                       SizedBox(width: 8),
                       Row(
                         children: [
-                          Icon(Icons.storage, size: 14, color: AppColors.onSurfaceVariant),
+                          Icon(
+                            Icons.storage,
+                            size: 14,
+                            color: AppColors.onSurfaceVariant,
+                          ),
                           SizedBox(width: 4),
                           Text(
                             'Lưu trên thiết bị',
-                            style: TextStyle(fontSize: 11, color: AppColors.onSurfaceVariant),
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: AppColors.onSurfaceVariant,
+                            ),
                           ),
                         ],
                       ),
@@ -587,15 +675,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _showAddCategoryDialog(BuildContext context) async {
     final isExpense = _isExpenseTab;
     String name = '';
+    final formKey = GlobalKey<FormState>();
     final result = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Text('Thêm danh mục mới', style: TextStyle(fontSize: 16)),
-        content: TextField(
-          onChanged: (value) => name = value.trim(),
-          decoration: const InputDecoration(
-            hintText: 'Tên danh mục (ví dụ: Học tập, Sức khỏe)',
+        content: Form(
+          key: formKey,
+          child: TextFormField(
+            onChanged: (value) => name = value.trim(),
+            decoration: const InputDecoration(labelText: 'Tên danh mục'),
+            validator: (_) {
+              if (name.isEmpty) return 'Nhập tên danh mục.';
+              if (widget.state.hasCategoryName(name, isExpense: isExpense)) {
+                return 'Tên danh mục này đã tồn tại.';
+              }
+              return null;
+            },
           ),
         ),
         actions: [
@@ -605,8 +702,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           ElevatedButton(
             onPressed: () {
-              if (name.isEmpty) return;
-              Navigator.of(ctx).pop(name);
+              if (formKey.currentState!.validate()) {
+                Navigator.of(ctx).pop(name);
+              }
             },
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.primary,
@@ -620,14 +718,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (result == null || !context.mounted) return;
 
     try {
-      await widget.state.addCategory(CategoryItem.custom(
-        id: 'cat_${DateTime.now().microsecondsSinceEpoch}',
-        name: result,
-        isExpense: isExpense,
-      ));
+      await widget.state.addCategory(
+        CategoryItem.custom(
+          id: 'cat_${DateTime.now().microsecondsSinceEpoch}',
+          name: result,
+          isExpense: isExpense,
+        ),
+      );
     } catch (_) {
       if (context.mounted) {
-        TopNoticeHost.show(context, 'Không thể lưu danh mục. Vui lòng thử lại.', isError: true);
+        TopNoticeHost.show(
+          context,
+          'Không thể lưu danh mục. Vui lòng thử lại.',
+          isError: true,
+        );
       }
     }
   }

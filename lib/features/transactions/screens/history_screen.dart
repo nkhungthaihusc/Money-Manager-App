@@ -31,25 +31,42 @@ class _HistoryScreenState extends State<HistoryScreen> {
     super.dispose();
   }
 
+  static final _searchReplacements = {
+    RegExp('[àáảãạăằắẳẵặâầấẩẫậ]'): 'a',
+    RegExp('[èéẻẽẹêềếểễệ]'): 'e',
+    RegExp('[ìíỉĩị]'): 'i',
+    RegExp('[òóỏõọôồốổỗộơờớởỡợ]'): 'o',
+    RegExp('[ùúủũụưừứửữự]'): 'u',
+    RegExp('[ỳýỷỹỵ]'): 'y',
+    RegExp('đ'): 'd',
+    RegExp(r'[\u0300-\u036f]'): '',
+  };
+
+  String _normalizeSearch(String value) {
+    var normalized = value.toLowerCase();
+    for (final entry in _searchReplacements.entries) {
+      normalized = normalized.replaceAll(entry.key, entry.value);
+    }
+    return normalized;
+  }
+
   List<TransactionItem> get _filteredTransactions {
     final date = _day;
+    final query = _normalizeSearch(_searchController.text.trim());
     return widget.state.transactions.where((t) {
       if (!DateUtils.isSameDay(date, t.dateTime)) return false;
       if (_typeFilter == 'expense' && !t.isExpense) return false;
       if (_typeFilter == 'income' && t.isExpense) return false;
       if (_categoryFilter != 'all' && t.category != _categoryFilter)
         return false;
-      final q = _searchController.text.trim().toLowerCase();
-      if (q.isNotEmpty) {
-        final matchTitle = t.title.toLowerCase().contains(q);
-        final matchCategory = t.category.toLowerCase().contains(q);
-        final matchAmount = t.amount.toString().contains(q);
-        final matchNote = (t.note ?? '').toLowerCase().contains(q);
-        if (!matchTitle && !matchCategory && !matchAmount && !matchNote) {
-          return false;
-        }
-      }
-      return true;
+      return query.isEmpty ||
+          [
+            t.title,
+            t.category,
+            t.amount.toString(),
+            t.note ?? '',
+            t.paymentMethod,
+          ].any((value) => _normalizeSearch(value).contains(query));
     }).toList();
   }
 
@@ -92,28 +109,30 @@ class _HistoryScreenState extends State<HistoryScreen> {
               ),
             ),
             const SizedBox(width: 10),
-            const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'SỔ CHI TIÊU',
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 1.1,
-                    color: AppColors.onSurfaceVariant,
+            const Flexible(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'SỔ CHI TIÊU',
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 1.1,
+                      color: AppColors.onSurfaceVariant,
+                    ),
                   ),
-                ),
-                Text(
-                  'Lịch sử',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.onSurface,
+                  Text(
+                    'Lịch sử',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.onSurface,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ],
         ),
@@ -214,16 +233,16 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   const SizedBox(height: 10),
 
                   // Filter Chips Bar (Type: Tất cả / Chi tiêu / Thu nhập)
-                  Row(
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
                     children: [
                       _buildTypeChip('all', 'Tất cả'),
-                      const SizedBox(width: 8),
                       _buildTypeChip(
                         'expense',
                         'Chi tiêu',
                         dotColor: AppColors.secondary,
                       ),
-                      const SizedBox(width: 8),
                       _buildTypeChip(
                         'income',
                         'Thu nhập',
@@ -285,59 +304,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   ),
                   const SizedBox(height: 12),
 
-                  // Editorial Note / Interaction Hint Banner
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.surfaceContainerLow,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Row(
-                          children: [
-                            Icon(
-                              Icons.touch_app,
-                              size: 16,
-                              color: AppColors.primary,
-                            ),
-                            SizedBox(width: 6),
-                            Text(
-                              'Chạm vào giao dịch để xem hoặc sửa nhanh',
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: AppColors.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.surfaceContainer,
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Text(
-                            '${transactions.length} giao dịch',
-                            style: const TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.onSurface,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+                  Text(
+                    '${transactions.length} giao dịch',
+                    style: Theme.of(context).textTheme.bodySmall,
                   ),
                   const SizedBox(height: 12),
-
                   // Grouped Transaction Cards
                   if (grouped.isEmpty)
                     Container(

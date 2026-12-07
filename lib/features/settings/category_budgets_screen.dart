@@ -114,7 +114,7 @@ class _CategoryBudgetsScreenState extends State<CategoryBudgetsScreen> {
 
   Widget _categoryCard(CategoryItem category, DateTime month) {
     final budget = widget.state.effectiveBudget(category.id, month);
-    final spent = widget.state.spentForCategory(category.name, month);
+    final spent = widget.state.spentForCategory(category.id, month);
     final remaining = budget == null ? 0 : budget.limit - spent;
     return Card(
       child: Padding(
@@ -202,8 +202,9 @@ class _BudgetDialogState extends State<_BudgetDialog> {
         key: _form,
         child: TextFormField(
           autofocus: true,
-          initialValue: existing == null ? '' : existing.limit.toString(),
+          initialValue: existing == null ? '' : formatVnd(existing.limit),
           keyboardType: TextInputType.number,
+          inputFormatters: const [VndThousandsInputFormatter()],
           decoration: InputDecoration(
             labelText: 'Hạn mức VND',
             helperText: widget.period,

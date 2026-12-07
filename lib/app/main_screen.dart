@@ -9,10 +9,7 @@ import 'package:money_manager_app/shared/theme/app_colors.dart';
 class MainScreen extends StatefulWidget {
   final AppState state;
 
-  const MainScreen({
-    super.key,
-    required this.state,
-  });
+  const MainScreen({super.key, required this.state});
 
   @override
   State<MainScreen> createState() => _MainScreenState();
@@ -36,12 +33,8 @@ class _MainScreenState extends State<MainScreen> {
         state: state,
         onNavigateToHistory: () => _navigateToTab(1),
       ),
-      HistoryScreen(
-        state: state,
-      ),
-      ReportScreen(
-        state: state,
-      ),
+      HistoryScreen(state: state),
+      ReportScreen(state: state),
     ];
 
     return Scaffold(
@@ -49,10 +42,7 @@ class _MainScreenState extends State<MainScreen> {
       body: Stack(
         children: [
           // Current Page
-          IndexedStack(
-            index: _currentIndex,
-            children: pages,
-          ),
+          IndexedStack(index: _currentIndex, children: pages),
 
           // Floating Action Button ("Ghi thu chi")
           Positioned(
@@ -85,61 +75,20 @@ class _MainScreenState extends State<MainScreen> {
           ),
         ],
       ),
-      // Custom Bottom Navigation Bar matching Stitch styling
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          color: AppColors.surface.withOpacity(0.95),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.04),
-              blurRadius: 12,
-              offset: const Offset(0, -2),
-            ),
-          ],
-        ),
-        child: SafeArea(
-          top: false,
-          child: SizedBox(
-            height: 64,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: [
-                _buildNavItem(0, Icons.auto_stories, 'Tổng quan'),
-                _buildNavItem(1, Icons.receipt_long, 'Lịch sử'),
-                _buildNavItem(2, Icons.bar_chart, 'Báo cáo'),
-              ],
-            ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _currentIndex,
+        onDestinationSelected: _navigateToTab,
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.auto_stories),
+            label: 'Tổng quan',
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildNavItem(int index, IconData icon, String label) {
-    final isSelected = _currentIndex == index;
-    final color = isSelected ? AppColors.primary : AppColors.onSurfaceVariant;
-
-    return InkWell(
-      onTap: () => _navigateToTab(index),
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        constraints: const BoxConstraints(minWidth: 64, minHeight: 44),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 24, color: color),
-            const SizedBox(height: 3),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                color: color,
-              ),
-            ),
-          ],
-        ),
+          NavigationDestination(
+            icon: Icon(Icons.receipt_long),
+            label: 'Lịch sử',
+          ),
+          NavigationDestination(icon: Icon(Icons.bar_chart), label: 'Báo cáo'),
+        ],
       ),
     );
   }

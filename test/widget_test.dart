@@ -12,9 +12,27 @@ import 'package:money_manager_app/features/transactions/screens/add_transaction_
 import 'package:money_manager_app/features/transactions/models/transaction.dart';
 import 'package:money_manager_app/features/transactions/widgets/edit_transaction_sheet.dart';
 import 'package:money_manager_app/main.dart';
+import 'package:money_manager_app/shared/formatting/currency_formatter.dart';
 import 'package:money_manager_app/shared/widgets/day_selector.dart';
 
 void main() {
+  testWidgets('Main screens fit a narrow viewport with larger text', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(320, 700));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpWidget(MoneyManagerApp(state: AppState()));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    for (final label in ['Lịch sử', 'Báo cáo', 'Ghi thu chi']) {
+      await tester.tap(find.text(label).last);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: label);
+    }
+  });
+
   testWidgets('App smoke test - verifies initial screen loads', (
     WidgetTester tester,
   ) async {
@@ -43,7 +61,8 @@ void main() {
     );
     addTearDown(tester.view.resetPadding);
 
-    await tester.pumpWidget(MoneyManagerApp(state: AppState()));
+    final state = AppState();
+    await tester.pumpWidget(MoneyManagerApp(state: state));
     await tester.pumpAndSettle();
 
     final overviewHeader = find.text('SỔ CHI TIÊU').first;
@@ -58,6 +77,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Vui lòng nhập số tiền lớn hơn 0'), findsOneWidget);
     expect(find.byType(AddTransactionScreen), findsOneWidget);
+
+    final method = find.widgetWithText(TextField, 'Phương thức thanh toán');
+    await tester.ensureVisible(method);
+    await tester.enterText(method, '  Chuyển khoản  ');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
 
     final digit = find.descendant(
       of: find.byType(AddTransactionScreen),
@@ -77,6 +102,8 @@ void main() {
     final enteringTop = tester.getTopLeft(card).dy;
     await tester.pumpAndSettle();
     expect(save, findsNothing);
+    expect(state.transactions.single.paymentMethod, 'Chuyển khoản');
+    expect(state.transactions.single.categoryId, 'food');
     expect(tester.widget<Material>(card).color, Colors.white);
     expect(tester.widget<Material>(card).surfaceTintColor, Colors.transparent);
     expect(tester.getTopLeft(card).dy, closeTo(statusBarHeight + 12, 0.1));
@@ -120,6 +147,9 @@ void main() {
     expect(transaction, findsOneWidget);
 
     final search = find.byType(TextField);
+    await tester.enterText(search, 'bua trua');
+    await tester.pumpAndSettle();
+    expect(transaction, findsOneWidget);
     await tester.enterText(search, '999');
     await tester.pumpAndSettle();
     expect(transaction, findsNothing);
@@ -409,6 +439,63 @@ void main() {
     await tester.pumpAndSettle();
     expect(state.expenseCategories.last.name, 'Học tập');
     expect(find.text('Học tập'), findsOneWidget);
+  });
+
+  testWidgets('Money inputs format numbers with dot separators while typing', (
+    tester,
+  ) async {
+    const formatter = VndThousandsInputFormatter();
+    final formatted = formatter.formatEditUpdate(
+      const TextEditingValue(text: ''),
+      const TextEditingValue(
+        text: '1000000000',
+        selection: TextSelection.collapsed(offset: 10),
+      ),
+    );
+    expect(formatted.text, '1.000.000.000');
+    expect(formatted.selection.baseOffset, formatted.text.length);
+
+    const negFormatter = VndThousandsInputFormatter(allowNegative: true);
+    final negFormatted = negFormatter.formatEditUpdate(
+      const TextEditingValue(text: ''),
+      const TextEditingValue(
+        text: '-500000',
+        selection: TextSelection.collapsed(offset: 7),
+      ),
+    );
+    expect(negFormatted.text, '-500.000');
+
+    int? savedBalance;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: ElevatedButton(
+                onPressed: () => BalanceEditDialog.show(
+                  context,
+                  currentBalance: 0,
+                  onSave: (value) async => savedBalance = value,
+                ),
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+
+    final field = find.byType(TextField);
+    await tester.enterText(field, '1000000000');
+    await tester.pump();
+    expect(find.text('1.000.000.000'), findsOneWidget);
+
+    await tester.tap(find.text('Lưu thay đổi'));
+    await tester.pumpAndSettle();
+    expect(savedBalance, 1000000000);
   });
 }
 

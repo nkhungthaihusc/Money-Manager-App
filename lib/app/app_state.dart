@@ -113,7 +113,18 @@ class AppState extends ChangeNotifier {
     return undo;
   }
 
+  bool hasCategoryName(String name, {required bool isExpense}) {
+    final categories = isExpense ? _expenseCategories : _incomeCategories;
+    final normalized = name.trim().toLowerCase();
+    return categories.any(
+      (item) => item.name.trim().toLowerCase() == normalized,
+    );
+  }
+
   Future<void> addCategory(CategoryItem category) => _write(() async {
+    if (hasCategoryName(category.name, isExpense: category.isExpense)) {
+      throw ArgumentError('Duplicate category name');
+    }
     await _store?.saveCategory(category);
     _categoriesFor(category).add(category);
     return true;
@@ -134,11 +145,20 @@ class AppState extends ChangeNotifier {
       budgetFor(categoryId, month, recurring: false) ??
       budgetFor(categoryId, month, recurring: true);
 
-  int spentForCategory(String name, DateTime month) => _transactions
+  String? categoryIdFor(TransactionItem item) {
+    if (item.categoryId != null) return item.categoryId;
+    final categories = item.isExpense ? _expenseCategories : _incomeCategories;
+    final matches = categories.where(
+      (category) => category.name == item.category,
+    );
+    return matches.length == 1 ? matches.single.id : null;
+  }
+
+  int spentForCategory(String categoryId, DateTime month) => _transactions
       .where(
         (item) =>
             item.isExpense &&
-            item.category == name &&
+            categoryIdFor(item) == categoryId &&
             item.dateTime.year == month.year &&
             item.dateTime.month == month.month,
       )

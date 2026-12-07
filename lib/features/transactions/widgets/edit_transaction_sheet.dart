@@ -59,6 +59,7 @@ class _EditTransactionSheetState extends State<EditTransactionSheet> {
     final updated = widget.transaction.copyWith(
       amount: amount,
       title: title.isEmpty ? widget.transaction.title : title,
+      paymentMethod: _paymentMethodController.text.trim(),
       note: _noteController.text.trim(),
     );
     _submit(() => widget.onSave(updated));
@@ -97,6 +98,9 @@ class _EditTransactionSheetState extends State<EditTransactionSheet> {
   TextEditingController get _amountInput => _amountController ??=
       TextEditingController(text: formatVnd(widget.transaction.amount));
   late TextEditingController _titleController;
+  late final _paymentMethodController = TextEditingController(
+    text: widget.transaction.paymentMethod,
+  );
   late TextEditingController _noteController;
 
   @override
@@ -112,6 +116,7 @@ class _EditTransactionSheetState extends State<EditTransactionSheet> {
   void dispose() {
     _amountController?.dispose();
     _titleController.dispose();
+    _paymentMethodController.dispose();
     _noteController.dispose();
     super.dispose();
   }
@@ -192,6 +197,7 @@ class _EditTransactionSheetState extends State<EditTransactionSheet> {
                     TextField(
                       controller: _amountInput,
                       keyboardType: TextInputType.number,
+                      inputFormatters: const [VndThousandsInputFormatter()],
                       enabled: !_isWriting,
                       onChanged: (_) {
                         if (_amountError != null)
@@ -221,7 +227,7 @@ class _EditTransactionSheetState extends State<EditTransactionSheet> {
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(
-                        '${t.category} • ${t.paymentMethod}',
+                        t.category,
                         style: const TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w500,
@@ -260,6 +266,16 @@ class _EditTransactionSheetState extends State<EditTransactionSheet> {
                     fontWeight: FontWeight.w600,
                     color: AppColors.onSurface,
                   ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _paymentMethodController,
+                enabled: !_isWriting,
+                decoration: const InputDecoration(
+                  labelText: 'Phương thức thanh toán',
+                  hintText: 'Tiền mặt, chuyển khoản, ghi nợ…',
+                  border: OutlineInputBorder(),
                 ),
               ),
               const SizedBox(height: 12),

@@ -23,15 +23,19 @@ class OverviewScreen extends StatelessWidget {
     var monthlyIncome = 0;
     var monthlyExpense = 0;
     for (final item in state.transactions) {
-      if (item.dateTime.year != now.year || item.dateTime.month != now.month) continue;
+      if (item.dateTime.year != now.year || item.dateTime.month != now.month)
+        continue;
       if (item.isExpense) {
         monthlyExpense += item.amount;
       } else {
         monthlyIncome += item.amount;
       }
     }
-    final monthlySurplusPct = monthlyIncome == 0 ? 0 :
-        ((monthlyIncome - monthlyExpense) / monthlyIncome * 100).round().clamp(0, 100);
+    final monthlySurplusPct = monthlyIncome == 0
+        ? 0
+        : ((monthlyIncome - monthlyExpense) / monthlyIncome * 100)
+              .round()
+              .clamp(0, 100);
     final recentTransactions = state.transactions.take(5).toList();
 
     return Scaffold(
@@ -47,31 +51,37 @@ class OverviewScreen extends StatelessWidget {
                 color: AppColors.primaryContainer,
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: const Icon(Icons.auto_stories, color: Colors.white, size: 20),
+              child: const Icon(
+                Icons.auto_stories,
+                color: Colors.white,
+                size: 20,
+              ),
             ),
             const SizedBox(width: 10),
-            const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'SỔ CHI TIÊU',
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 1.1,
-                    color: AppColors.onSurfaceVariant,
+            const Flexible(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'SỔ CHI TIÊU',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 1.1,
+                      color: AppColors.onSurfaceVariant,
+                    ),
                   ),
-                ),
-                Text(
-                  'Tổng quan',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.onSurface,
+                  Text(
+                    'Tổng quan',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.onSurface,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ],
         ),
@@ -84,7 +94,10 @@ class OverviewScreen extends StatelessWidget {
                 ),
               );
             },
-            icon: const Icon(Icons.settings_outlined, color: AppColors.onSurfaceVariant),
+            icon: const Icon(
+              Icons.settings_outlined,
+              color: AppColors.onSurfaceVariant,
+            ),
             tooltip: 'Cài đặt',
           ),
           Padding(
@@ -102,63 +115,11 @@ class OverviewScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Greeting & Date
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(Icons.calendar_today, size: 14, color: AppColors.primary),
-                        SizedBox(width: 4),
-                        Text(
-                          'Hôm nay, ${now.day}/${now.month}/${now.year}',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                            color: AppColors.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
-                    SizedBox(height: 2),
-                    Text(
-                      'Chào buổi sáng, gia đình!',
-                      style: TextStyle(
-                        fontSize: 19,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.onSurface,
-                      ),
-                    ),
-                  ],
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: AppColors.surfaceContainerHigh,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Row(
-                    children: [
-                      const CircleAvatar(radius: 3, backgroundColor: AppColors.primary),
-                      SizedBox(width: 6),
-                      Text(
-                        'Tháng ${now.month}',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.primary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+            Text(
+              'Hôm nay, ${now.day}/${now.month}/${now.year}',
+              style: Theme.of(context).textTheme.bodyMedium,
             ),
             const SizedBox(height: 16),
-
             // Primary Balance Card
             Container(
               padding: const EdgeInsets.all(20),
@@ -180,48 +141,20 @@ class OverviewScreen extends StatelessWidget {
                     top: -10,
                     child: Opacity(
                       opacity: 0.05,
-                      child: Icon(Icons.menu_book, size: 80, color: AppColors.primary),
+                      child: Icon(
+                        Icons.menu_book,
+                        size: 80,
+                        color: AppColors.primary,
+                      ),
                     ),
                   ),
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Text(
-                            'SỐ DƯ HIỆN TẠI',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              letterSpacing: 1.0,
-                              color: AppColors.onSurfaceVariant,
-                            ),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                            decoration: BoxDecoration(
-                              color: AppColors.surfaceContainer,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: const Row(
-                              children: [
-                                Icon(Icons.home, size: 13, color: AppColors.primary),
-                                SizedBox(width: 4),
-                                Text(
-                                  'Sổ chi tiêu gia đình',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w500,
-                                    color: AppColors.primary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
+                      Text(
+                        'Số dư hiện tại',
+                        style: Theme.of(context).textTheme.titleSmall,
                       ),
-                      const SizedBox(height: 8),
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.baseline,
                         textBaseline: TextBaseline.alphabetic,
@@ -251,8 +184,9 @@ class OverviewScreen extends StatelessWidget {
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 4,
                             children: [
                               const Text(
                                 'Tỷ lệ thu nhập còn lại',
@@ -278,7 +212,9 @@ class OverviewScreen extends StatelessWidget {
                               value: (monthlySurplusPct / 100).clamp(0.0, 1.0),
                               minHeight: 7,
                               backgroundColor: AppColors.surfaceContainer,
-                              valueColor: const AlwaysStoppedAnimation<Color>(AppColors.primary),
+                              valueColor: const AlwaysStoppedAnimation<Color>(
+                                AppColors.primary,
+                              ),
                             ),
                           ),
                         ],
@@ -311,8 +247,9 @@ class OverviewScreen extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
                           children: [
                             const Text(
                               'Thu tháng này',
@@ -328,7 +265,11 @@ class OverviewScreen extends StatelessWidget {
                                 color: AppColors.tertiaryFixed.withOpacity(0.5),
                                 shape: BoxShape.circle,
                               ),
-                              child: const Icon(Icons.arrow_upward, size: 16, color: AppColors.tertiary),
+                              child: const Icon(
+                                Icons.arrow_upward,
+                                size: 16,
+                                color: AppColors.tertiary,
+                              ),
                             ),
                           ],
                         ),
@@ -342,13 +283,20 @@ class OverviewScreen extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 4),
-                        const Row(
+                        const Wrap(
                           children: [
-                            Icon(Icons.trending_up, size: 13, color: AppColors.tertiary),
+                            Icon(
+                              Icons.trending_up,
+                              size: 13,
+                              color: AppColors.tertiary,
+                            ),
                             SizedBox(width: 3),
                             Text(
                               'Dòng tiền vào',
-                              style: TextStyle(fontSize: 11, color: AppColors.tertiary),
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: AppColors.tertiary,
+                              ),
                             ),
                           ],
                         ),
@@ -375,8 +323,9 @@ class OverviewScreen extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
                           children: [
                             const Text(
                               'Chi tháng này',
@@ -389,10 +338,16 @@ class OverviewScreen extends StatelessWidget {
                               width: 26,
                               height: 26,
                               decoration: BoxDecoration(
-                                color: AppColors.secondaryFixed.withOpacity(0.5),
+                                color: AppColors.secondaryFixed.withOpacity(
+                                  0.5,
+                                ),
                                 shape: BoxShape.circle,
                               ),
-                              child: const Icon(Icons.arrow_downward, size: 16, color: AppColors.secondary),
+                              child: const Icon(
+                                Icons.arrow_downward,
+                                size: 16,
+                                color: AppColors.secondary,
+                              ),
                             ),
                           ],
                         ),
@@ -406,13 +361,20 @@ class OverviewScreen extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 4),
-                        const Row(
+                        const Wrap(
                           children: [
-                            Icon(Icons.wallet, size: 13, color: AppColors.secondary),
+                            Icon(
+                              Icons.wallet,
+                              size: 13,
+                              color: AppColors.secondary,
+                            ),
                             SizedBox(width: 3),
                             Text(
                               'Chi tiêu tiết chế',
-                              style: TextStyle(fontSize: 11, color: AppColors.secondary),
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: AppColors.secondary,
+                              ),
                             ),
                           ],
                         ),
@@ -460,7 +422,11 @@ class OverviewScreen extends StatelessWidget {
                         color: Colors.white.withOpacity(0.16),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: const Icon(Icons.edit_note, color: Colors.white, size: 24),
+                      child: const Icon(
+                        Icons.edit_note,
+                        color: Colors.white,
+                        size: 24,
+                      ),
                     ),
                     const SizedBox(width: 12),
                     const Expanded(
@@ -493,7 +459,11 @@ class OverviewScreen extends StatelessWidget {
                         color: Colors.white,
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(Icons.add, color: AppColors.primary, size: 22),
+                      child: const Icon(
+                        Icons.add,
+                        color: AppColors.primary,
+                        size: 22,
+                      ),
                     ),
                   ],
                 ),
@@ -502,12 +472,17 @@ class OverviewScreen extends StatelessWidget {
             const SizedBox(height: 18),
 
             // Recent Transactions Section Header
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
               children: [
-                const Row(
+                const Wrap(
                   children: [
-                    Icon(Icons.receipt_long, size: 18, color: AppColors.primary),
+                    Icon(
+                      Icons.receipt_long,
+                      size: 18,
+                      color: AppColors.primary,
+                    ),
                     SizedBox(width: 6),
                     Text(
                       'Giao dịch gần đây',
@@ -530,7 +505,10 @@ class OverviewScreen extends StatelessWidget {
                     children: [
                       Text(
                         'Xem tất cả',
-                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                       Icon(Icons.chevron_right, size: 18),
                     ],
@@ -580,7 +558,8 @@ class OverviewScreen extends StatelessWidget {
                             EditTransactionSheet.show(
                               context,
                               transaction: tx,
-                              onSave: (updated) => state.updateTransaction(updated),
+                              onSave: (updated) =>
+                                  state.updateTransaction(updated),
                               onDelete: () => state.deleteTransaction(tx.id),
                             );
                           },
@@ -603,7 +582,11 @@ class OverviewScreen extends StatelessWidget {
                   CircleAvatar(
                     radius: 14,
                     backgroundColor: Color(0x22005144),
-                    child: Icon(Icons.wb_sunny, color: AppColors.primary, size: 16),
+                    child: Icon(
+                      Icons.wb_sunny,
+                      color: AppColors.primary,
+                      size: 16,
+                    ),
                   ),
                   SizedBox(width: 12),
                   Expanded(

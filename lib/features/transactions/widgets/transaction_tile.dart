@@ -111,7 +111,11 @@ class TransactionTile extends StatelessWidget {
                   ),
                   const SizedBox(height: 3),
                   Text(
-                    '${transaction.paymentMethod} • $timeStr',
+                    transaction.paymentMethod.isEmpty
+                        ? timeStr
+                        : '${transaction.paymentMethod} • $timeStr',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontSize: 12,
                       color: AppColors.onSurfaceVariant,
@@ -132,14 +136,7 @@ class TransactionTile extends StatelessWidget {
                     color: amountColor,
                   ),
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  transaction.paymentMethod,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: AppColors.onSurfaceVariant,
-                  ),
-                ),
+
               ],
             ),
           ],

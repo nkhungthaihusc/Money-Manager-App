@@ -11,6 +11,42 @@ import 'package:money_manager_app/features/transactions/models/transaction.dart'
 
 void main() {
   test(
+    'Legacy duplicate names do not consume either category budget',
+    () async {
+      final state = AppState();
+      addTearDown(state.dispose);
+      final month = DateTime(2026, 11);
+      final legacy = TransactionItem(
+        id: 'legacy',
+        title: 'Ăn trưa',
+        amount: 30000,
+        isExpense: true,
+        category: 'Ăn uống',
+        dateTime: month,
+      );
+      final duplicate = CategoryItem.custom(
+        id: 'other-food',
+        name: 'Ăn uống',
+        isExpense: true,
+      );
+      await expectLater(state.addCategory(duplicate), throwsArgumentError);
+      final backup = BudgetBackup(
+        initialBalance: 0,
+        transactions: [
+          legacy,
+          legacy.copyWith(id: 'linked', categoryId: 'food'),
+        ],
+        categories: [duplicate],
+        budgets: [],
+      );
+      await state.restoreBackup(BudgetBackup.decode(backup.encode()));
+      expect(state.totalExpense, 60000);
+      expect(state.spentForCategory('food', month), 30000);
+      expect(state.spentForCategory('other-food', month), 0);
+    },
+  );
+
+  test(
     'JSON restore replaces records and preserves recurring and monthly limits',
     () async {
       final directory = await Directory.systemTemp.createTemp(
@@ -51,8 +87,8 @@ void main() {
       expect(() => BudgetBackup.decode('{"version":2}'), throwsFormatException);
       expect(state.effectiveBudget('food', month)!.limit, 150000);
       expect(state.effectiveBudget('food', later)!.limit, 300000);
-      expect(state.spentForCategory('Ăn uống', month), 90000);
-      expect(state.spentForCategory('Ăn uống', later), 0);
+      expect(state.spentForCategory('food', month), 90000);
+      expect(state.spentForCategory('food', later), 0);
 
       final undo = await state.deleteTransaction('test');
       await undo!();

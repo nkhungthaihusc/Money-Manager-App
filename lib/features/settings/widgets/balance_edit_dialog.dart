@@ -126,7 +126,12 @@ class _BalanceEditDialogState extends State<BalanceEditDialog> {
                   Expanded(
                     child: TextField(
                       controller: _controller,
-                      keyboardType: TextInputType.number,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        signed: true,
+                      ),
+                      inputFormatters: const [
+                        VndThousandsInputFormatter(allowNegative: true),
+                      ],
                       decoration: const InputDecoration(
                         border: InputBorder.none,
                         hintText: 'Nhập số tiền...',

@@ -4,6 +4,7 @@ class TransactionItem {
   final int amount;
   final bool isExpense;
   final String category;
+  final String? categoryId;
   final String paymentMethod;
   final DateTime dateTime;
   final String? note;
@@ -14,6 +15,7 @@ class TransactionItem {
     required this.amount,
     required this.isExpense,
     required this.category,
+    this.categoryId,
     this.paymentMethod = 'Tiền mặt',
     required this.dateTime,
     this.note,
@@ -25,6 +27,7 @@ class TransactionItem {
     int? amount,
     bool? isExpense,
     String? category,
+    String? categoryId,
     String? paymentMethod,
     DateTime? dateTime,
     String? note,
@@ -35,6 +38,7 @@ class TransactionItem {
       amount: amount ?? this.amount,
       isExpense: isExpense ?? this.isExpense,
       category: category ?? this.category,
+      categoryId: categoryId ?? this.categoryId,
       paymentMethod: paymentMethod ?? this.paymentMethod,
       dateTime: dateTime ?? this.dateTime,
       note: note ?? this.note,
