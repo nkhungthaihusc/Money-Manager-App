@@ -8,7 +8,10 @@ import 'package:money_manager_app/shared/widgets/top_notice.dart';
 class AddTransactionScreen extends StatefulWidget {
   final AppState state;
 
-  const AddTransactionScreen({super.key, required this.state});
+  const AddTransactionScreen({
+    super.key,
+    required this.state,
+  });
 
   @override
   State<AddTransactionScreen> createState() => _AddTransactionScreenState();
@@ -17,15 +20,14 @@ class AddTransactionScreen extends StatefulWidget {
 class _AddTransactionScreenState extends State<AddTransactionScreen> {
   bool _isExpense = true;
   String _rawAmount = '0';
-  String _selectedCategoryId = 'food';
-  final _paymentMethodController = TextEditingController();
+  String _selectedCategory = 'Ăn uống';
+  String _selectedPaymentMethod = TransactionItem.defaultPaymentMethods.first;
   final TextEditingController _noteController = TextEditingController();
   DateTime _selectedDate = DateTime.now();
   bool _isSaving = false;
 
   @override
   void dispose() {
-    _paymentMethodController.dispose();
     _noteController.dispose();
     super.dispose();
   }
@@ -82,20 +84,19 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         ? widget.state.expenseCategories
         : widget.state.incomeCategories;
     final category = categories.firstWhere(
-      (item) => item.id == _selectedCategoryId,
+      (c) => c.name == _selectedCategory,
+      orElse: () => categories.first,
     );
 
     setState(() => _isSaving = true);
     final newTx = TransactionItem(
       id: 'tx_${DateTime.now().microsecondsSinceEpoch}',
-      title: _noteController.text.trim().isEmpty
-          ? category.name
-          : _noteController.text.trim(),
+      title: _noteController.text.trim().isEmpty ? category.name : _noteController.text.trim(),
       amount: _amountInt,
       isExpense: _isExpense,
       category: category.name,
       categoryId: category.id,
-      paymentMethod: _paymentMethodController.text.trim(),
+      paymentMethod: _selectedPaymentMethod,
       dateTime: _selectedDate,
       note: _noteController.text.trim(),
     );
@@ -105,11 +106,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     } catch (_) {
       if (!mounted) return;
       setState(() => _isSaving = false);
-      TopNoticeHost.show(
-        context,
-        'Không thể lưu giao dịch. Vui lòng thử lại.',
-        isError: true,
-      );
+      TopNoticeHost.show(context, 'Không thể lưu giao dịch. Vui lòng thử lại.', isError: true);
       return;
     }
     if (!mounted) return;
@@ -127,14 +124,17 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     final categories = _isExpense
         ? widget.state.expenseCategories
         : widget.state.incomeCategories;
+    final selectedCategory = categories.any((c) => c.name == _selectedCategory)
+        ? _selectedCategory
+        : categories.first.name;
 
     String? budgetHint;
     if (_isExpense) {
       for (final category in categories) {
-        if (category.id != _selectedCategoryId) continue;
+        if (category.name != selectedCategory) continue;
         final budget = widget.state.effectiveBudget(category.id, _selectedDate);
         if (budget == null) break;
-        final spent = widget.state.spentForCategory(category.id, _selectedDate);
+        final spent = widget.state.spentForCategory(category.name, _selectedDate);
         final remaining = budget.limit - spent - _amountInt;
         budgetHint = remaining < 0
             ? 'Sau khoản này sẽ vượt hạn mức ${formatVnd(remaining)} ₫.'
@@ -168,33 +168,182 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SegmentedButton<bool>(
-                segments: const [
-                  ButtonSegment(value: true, label: Text('Chi tiêu')),
-                  ButtonSegment(value: false, label: Text('Thu nhập')),
+              // Screen Context Sub-header Banner
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 34,
+                        height: 34,
+                        decoration: const BoxDecoration(
+                          color: AppColors.surfaceContainer,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(Icons.edit_note, size: 18, color: AppColors.primary),
+                      ),
+                      const SizedBox(width: 8),
+                      const Flexible(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Thêm giao dịch mới',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.onSurface,
+                              ),
+                            ),
+                            Text(
+                              'Sổ chi tiêu gia đình',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: AppColors.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: AppColors.surfaceContainerHigh,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Text(
+                      _selectedPaymentMethod,
+                      style: const TextStyle(fontSize: 11, color: AppColors.onSurfaceVariant),
+                    ),
+                  ),
                 ],
-                selected: {_isExpense},
-                onSelectionChanged: (value) {
-                  setState(() {
-                    _isExpense = value.single;
-                    _selectedCategoryId = _isExpense ? 'food' : 'side_income';
-                  });
-                },
+              ),
+              const SizedBox(height: 12),
+
+              // Segmented Switcher (Chi tiêu / Thu nhập)
+              Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceContainerHigh,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () {
+                          setState(() {
+                            _isExpense = true;
+                            _selectedCategory = 'Ăn uống';
+                          });
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 9),
+                          decoration: BoxDecoration(
+                            color: _isExpense ? AppColors.secondary : Colors.transparent,
+                            borderRadius: BorderRadius.circular(10),
+                            boxShadow: _isExpense
+                                ? [
+                                    BoxShadow(
+                                      color: Colors.black.withValues(alpha: 0.08),
+                                      blurRadius: 4,
+                                      offset: const Offset(0, 1),
+                                    )
+                                  ]
+                                : null,
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                Icons.arrow_downward,
+                                size: 16,
+                                color: _isExpense ? Colors.white : AppColors.onSurfaceVariant,
+                              ),
+                              const SizedBox(width: 6),
+                              Flexible(
+                                child: Text(
+                                  'Chi tiêu',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: _isExpense ? Colors.white : AppColors.onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () {
+                          setState(() {
+                            _isExpense = false;
+                            _selectedCategory = 'Thu nhập thêm';
+                          });
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 9),
+                          decoration: BoxDecoration(
+                            color: !_isExpense ? AppColors.tertiaryContainer : Colors.transparent,
+                            borderRadius: BorderRadius.circular(10),
+                            boxShadow: !_isExpense
+                                ? [
+                                    BoxShadow(
+                                      color: Colors.black.withValues(alpha: 0.08),
+                                      blurRadius: 4,
+                                      offset: const Offset(0, 1),
+                                    )
+                                  ]
+                                : null,
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                Icons.arrow_upward,
+                                size: 16,
+                                color: !_isExpense ? Colors.white : AppColors.onSurfaceVariant,
+                              ),
+                              const SizedBox(width: 6),
+                              Flexible(
+                                child: Text(
+                                  'Thu nhập',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: !_isExpense ? Colors.white : AppColors.onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
               const SizedBox(height: 12),
 
               // Large Amount Display Box
               Container(
-                padding: const EdgeInsets.symmetric(
-                  vertical: 18,
-                  horizontal: 16,
-                ),
+                padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 16),
                 decoration: BoxDecoration(
                   color: AppColors.surfaceContainerLowest,
                   borderRadius: BorderRadius.circular(16),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.02),
+                      color: Colors.black.withValues(alpha: 0.02),
                       blurRadius: 10,
                       offset: const Offset(0, 2),
                     ),
@@ -258,7 +407,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                   borderRadius: BorderRadius.circular(16),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.02),
+                      color: Colors.black.withValues(alpha: 0.02),
                       blurRadius: 10,
                       offset: const Offset(0, 2),
                     ),
@@ -291,10 +440,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                       },
                       borderRadius: BorderRadius.circular(10),
                       child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 10,
-                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                         decoration: BoxDecoration(
                           color: AppColors.surfaceContainerLow,
                           borderRadius: BorderRadius.circular(10),
@@ -308,11 +454,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                                 color: AppColors.surfaceContainerHigh,
                                 shape: BoxShape.circle,
                               ),
-                              child: const Icon(
-                                Icons.calendar_today,
-                                size: 16,
-                                color: AppColors.primary,
-                              ),
+                              child: const Icon(Icons.calendar_today, size: 16, color: AppColors.primary),
                             ),
                             const SizedBox(width: 10),
                             Expanded(
@@ -321,10 +463,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                                 children: [
                                   const Text(
                                     'Thời gian',
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      color: AppColors.onSurfaceVariant,
-                                    ),
+                                    style: TextStyle(fontSize: 10, color: AppColors.onSurfaceVariant),
                                   ),
                                   Text(
                                     '${_selectedDate.day}/${_selectedDate.month}/${_selectedDate.year}',
@@ -337,50 +476,148 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                                 ],
                               ),
                             ),
-                            const Icon(
-                              Icons.expand_more,
-                              color: AppColors.outline,
-                              size: 18,
-                            ),
+                            const Icon(Icons.expand_more, color: AppColors.outline, size: 18),
                           ],
                         ),
                       ),
                     ),
                     const SizedBox(height: 12),
 
-                    Text(
-                      'Danh mục',
-                      style: Theme.of(context).textTheme.titleSmall,
-                    ),
-                    const SizedBox(height: 8),
+                    // Field 2: Danh mục Chips
                     Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       spacing: 8,
                       runSpacing: 4,
                       children: [
-                        for (final category in categories)
-                          ChoiceChip(
-                            avatar: Icon(category.icon, size: 18),
-                            label: Text(category.name),
-                            selected: _selectedCategoryId == category.id,
-                            onSelected: (_) => setState(() {
-                              _selectedCategoryId = category.id;
-                            }),
-                          ),
+                        const Wrap(
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 4,
+                          children: [
+                            Text(
+                              'Danh mục',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.onSurfaceVariant,
+                              ),
+                            ),
+                            Text(
+                              '(Tùy chọn)',
+                              style: TextStyle(fontSize: 11, color: AppColors.outline),
+                            ),
+                          ],
+                        ),
+                        Text(
+                          '${categories.length} mục',
+                          style: const TextStyle(fontSize: 11, color: AppColors.primary),
+                        ),
                       ],
+                    ),
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      height: 38,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: categories.length,
+                        separatorBuilder: (ctx, i) => const SizedBox(width: 8),
+                        itemBuilder: (ctx, i) {
+                          final cat = categories[i];
+                          final isSelected = selectedCategory == cat.name;
+                          return GestureDetector(
+                            onTap: () {
+                              setState(() {
+                                _selectedCategory = cat.name;
+                              });
+                            },
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 180),
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                              decoration: BoxDecoration(
+                                color: isSelected ? AppColors.primary : AppColors.surfaceContainerHigh,
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    cat.icon,
+                                    size: 15,
+                                    color: isSelected ? Colors.white : AppColors.onSurface,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    cat.name,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: isSelected ? Colors.white : AppColors.onSurface,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
                     ),
                     const SizedBox(height: 12),
 
-                    TextField(
-                      controller: _paymentMethodController,
-                      enabled: !_isSaving,
-                      decoration: const InputDecoration(
-                        labelText: 'Phương thức thanh toán',
-                        hintText: 'Tiền mặt, chuyển khoản, ghi nợ…',
-                        border: OutlineInputBorder(),
+                    // Field 3: Phương thức thanh toán
+                    const Text(
+                      'Phương thức',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.onSurfaceVariant,
                       ),
                     ),
-                    const SizedBox(height: 16),
-                    // Ghi chú
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      height: 36,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: TransactionItem.defaultPaymentMethods.length,
+                        separatorBuilder: (ctx, i) => const SizedBox(width: 8),
+                        itemBuilder: (ctx, i) {
+                          final method =
+                              TransactionItem.defaultPaymentMethods[i];
+                          final isSelected = _selectedPaymentMethod == method;
+                          return GestureDetector(
+                            onTap: () {
+                              setState(() {
+                                _selectedPaymentMethod = method;
+                              });
+                            },
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 180),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 7,
+                              ),
+                              decoration: BoxDecoration(
+                                color: isSelected
+                                    ? AppColors.primary
+                                    : AppColors.surfaceContainerHigh,
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Text(
+                                method,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: isSelected
+                                      ? Colors.white
+                                      : AppColors.onSurface,
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+
+                    // Field 4: Ghi chú
                     const Text(
                       'Ghi chú',
                       style: TextStyle(
@@ -391,21 +628,14 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                     ),
                     const SizedBox(height: 6),
                     Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 2,
-                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
                       decoration: BoxDecoration(
                         color: AppColors.surfaceContainerLow,
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Row(
                         children: [
-                          const Icon(
-                            Icons.edit,
-                            size: 17,
-                            color: AppColors.outline,
-                          ),
+                          const Icon(Icons.edit, size: 17, color: AppColors.outline),
                           const SizedBox(width: 8),
                           Expanded(
                             child: TextField(
@@ -413,15 +643,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                               decoration: const InputDecoration(
                                 border: InputBorder.none,
                                 hintText: 'Ghi chú thêm (không bắt buộc)...',
-                                hintStyle: TextStyle(
-                                  fontSize: 13,
-                                  color: AppColors.outline,
-                                ),
+                                hintStyle: TextStyle(fontSize: 13, color: AppColors.outline),
                               ),
-                              style: const TextStyle(
-                                fontSize: 13,
-                                color: AppColors.onSurface,
-                              ),
+                              style: const TextStyle(fontSize: 13, color: AppColors.onSurface),
                             ),
                           ),
                         ],
@@ -431,34 +655,27 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
 
                     if (budgetHint != null)
                       Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.surfaceContainerLow,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(
-                              Icons.info_outline,
-                              size: 16,
-                              color: AppColors.primary,
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                budgetHint,
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  color: AppColors.onSurfaceVariant,
-                                ),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: AppColors.surfaceContainerLow,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.info_outline, size: 16, color: AppColors.primary),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              budgetHint,
+                              style: const TextStyle(
+                                fontSize: 11,
+                                color: AppColors.onSurfaceVariant,
                               ),
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
+                    ),
                   ],
                 ),
               ),
@@ -472,7 +689,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                   borderRadius: BorderRadius.circular(16),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.02),
+                      color: Colors.black.withValues(alpha: 0.02),
                       blurRadius: 10,
                       offset: const Offset(0, 2),
                     ),
@@ -488,19 +705,11 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                     const SizedBox(height: 6),
                     Row(
                       children: [
-                        _buildKeypadButton(
-                          '.000',
-                          isAccent: true,
-                          onTap: () => _onKeyPress('000'),
-                        ),
+                        _buildKeypadButton('.000', isAccent: true, onTap: () => _onKeyPress('000')),
                         const SizedBox(width: 6),
                         _buildKeypadButton('0', onTap: () => _onKeyPress('0')),
                         const SizedBox(width: 6),
-                        _buildKeypadButton(
-                          '',
-                          isBackspace: true,
-                          onTap: _onBackspace,
-                        ),
+                        _buildKeypadButton('', isBackspace: true, onTap: _onBackspace),
                       ],
                     ),
                   ],
@@ -515,18 +724,12 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                     ? const SizedBox(
                         width: 18,
                         height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                        ),
+                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                       )
                     : const Icon(Icons.check_circle, size: 20),
                 label: Text(
                   _isSaving ? 'Đang lưu...' : 'Lưu giao dịch',
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
                 ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.primaryContainer,
@@ -573,11 +776,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
             height: 44,
             alignment: Alignment.center,
             child: isBackspace
-                ? const Icon(
-                    Icons.backspace_outlined,
-                    size: 19,
-                    color: AppColors.secondary,
-                  )
+                ? const Icon(Icons.backspace_outlined, size: 19, color: AppColors.secondary)
                 : Text(
                     label,
                     style: TextStyle(

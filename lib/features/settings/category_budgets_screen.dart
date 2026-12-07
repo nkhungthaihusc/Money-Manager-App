@@ -52,12 +52,13 @@ class _CategoryBudgetsScreenState extends State<CategoryBudgetsScreen> {
         );
       }
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         TopNoticeHost.show(
           context,
           'Không thể cập nhật ngân sách.',
           isError: true,
         );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -114,7 +115,7 @@ class _CategoryBudgetsScreenState extends State<CategoryBudgetsScreen> {
 
   Widget _categoryCard(CategoryItem category, DateTime month) {
     final budget = widget.state.effectiveBudget(category.id, month);
-    final spent = widget.state.spentForCategory(category.id, month);
+    final spent = widget.state.spentForCategory(category.name, month);
     final remaining = budget == null ? 0 : budget.limit - spent;
     return Card(
       child: Padding(

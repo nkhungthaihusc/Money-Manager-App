@@ -53,6 +53,8 @@ class BudgetStore {
     '$_namespace$_categoryPrefix${item.id}',
     BudgetBackup.categoryRecord(item),
   );
+  Future<void> deleteCategory(String id) =>
+      _box.delete('$_namespace$_categoryPrefix$id');
   Future<void> saveBudget(CategoryBudget item) => _box.put(
     '$_namespace$_budgetPrefix${item.key}',
     BudgetBackup.budgetRecord(item),

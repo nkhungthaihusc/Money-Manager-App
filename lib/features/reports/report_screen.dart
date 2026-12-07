@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:money_manager_app/app/app_state.dart';
 import 'package:money_manager_app/features/reports/widgets/donut_chart_painter.dart';
+import 'package:money_manager_app/features/settings/models/category.dart';
+import 'package:money_manager_app/features/settings/models/category_budget.dart';
 import 'package:money_manager_app/features/settings/settings_screen.dart';
 import 'package:money_manager_app/shared/formatting/currency_formatter.dart';
 import 'package:money_manager_app/shared/theme/app_colors.dart';
 import 'package:money_manager_app/shared/widgets/day_selector.dart';
-import 'package:money_manager_app/shared/widgets/top_notice.dart';
 
 class ReportScreen extends StatefulWidget {
   final AppState state;
@@ -44,21 +45,18 @@ class _ReportScreenState extends State<ReportScreen> {
     var totalExpense = 0;
     var incomeCount = 0;
     var expenseCount = 0;
-    final expenseByCategory = <({String? id, String? legacyName}), int>{};
+    final expenseByCategory = <String, int>{};
     for (final transaction in state.transactions) {
       final transactionDay = DateUtils.dateOnly(transaction.dateTime);
       if (transactionDay.isBefore(firstDay) ||
-          !transactionDay.isBefore(endExclusive))
+          !transactionDay.isBefore(endExclusive)) {
         continue;
+      }
       if (transaction.isExpense) {
         totalExpense += transaction.amount;
         expenseCount++;
-        final categoryId = state.categoryIdFor(transaction);
         expenseByCategory.update(
-          (
-            id: categoryId,
-            legacyName: categoryId == null ? transaction.category : null,
-          ),
+          transaction.category,
           (amount) => amount + transaction.amount,
           ifAbsent: () => transaction.amount,
         );
@@ -78,8 +76,28 @@ class _ReportScreenState extends State<ReportScreen> {
     final sortedExpenses = expenseByCategory.entries.toList()
       ..sort((first, second) => second.value.compareTo(first.value));
     final categories = {
-      for (final item in state.expenseCategories) item.id: item,
+      for (final item in state.expenseCategories) item.name: item,
     };
+    final periodLabel = switch (_period) {
+      _ReportPeriod.day => _dateLabel(firstDay),
+      _ReportPeriod.month => 'Tháng ${month.month}/${month.year}',
+      _ReportPeriod.range => '${_dateLabel(firstDay)} – ${_dateLabel(lastDay)}',
+    };
+    final monthlyBudgets = _period == _ReportPeriod.month
+        ? _collectBudgets(state, month)
+        : const <({CategoryItem category, CategoryBudget budget, int spent})>[];
+    final tip = _buildReportTip(
+      totalIncome: totalIncome,
+      totalExpense: totalExpense,
+      surplus: surplus,
+      surplusPct: surplusPct,
+      topExpenseCategory: sortedExpenses.isEmpty
+          ? null
+          : sortedExpenses.first.key,
+      exceededBudgets: monthlyBudgets
+          .where((item) => item.spent > item.budget.limit)
+          .toList(),
+    );
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -97,7 +115,7 @@ class _ReportScreenState extends State<ReportScreen> {
               child: const Icon(Icons.bar_chart, color: Colors.white, size: 20),
             ),
             const SizedBox(width: 10),
-            const Flexible(
+            const Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
@@ -105,7 +123,7 @@ class _ReportScreenState extends State<ReportScreen> {
                   Text(
                     'SỔ CHI TIÊU',
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: 10,
                       fontWeight: FontWeight.w600,
                       letterSpacing: 1.1,
                       color: AppColors.onSurfaceVariant,
@@ -161,76 +179,61 @@ class _ReportScreenState extends State<ReportScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Wrap(
-                        spacing: 24,
-                        runSpacing: 16,
-                        children: [
-                          _metric(
-                            context,
-                            'Tổng thu',
-                            '${formatVnd(totalIncome)} ₫',
-                            '$incomeCount khoản',
-                          ),
-                          _metric(
-                            context,
-                            'Tổng chi',
-                            '${formatVnd(totalExpense)} ₫',
-                            '$expenseCount khoản',
-                          ),
-                          _metric(context, 'Chênh lệch', surplusText),
-                        ],
-                      ),
+                  // Warm Household Note Greeting
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
                     ),
-                  ),
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Cơ cấu dòng tiền',
-                            style: Theme.of(context).textTheme.titleSmall,
+                    decoration: BoxDecoration(
+                      color: AppColors.surfaceContainer,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 34,
+                          height: 34,
+                          decoration: const BoxDecoration(
+                            color: AppColors.tertiaryFixed,
+                            shape: BoxShape.circle,
                           ),
-                          const SizedBox(height: 12),
-                          Wrap(
-                            spacing: 16,
-                            runSpacing: 12,
-                            crossAxisAlignment: WrapCrossAlignment.center,
+                          child: const Icon(
+                            Icons.verified,
+                            size: 18,
+                            color: AppColors.onTertiaryFixed,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              ExcludeSemantics(
-                                child: CustomPaint(
-                                  size: const Size.square(100),
-                                  painter: DonutChartPainter(
-                                    surplusPercentage: surplusPct.toDouble(),
-                                    expensePercentage: expensePct.toDouble(),
-                                  ),
+                              const Text(
+                                'Tổng kết thu chi',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.onSurface,
                                 ),
                               ),
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  _legend(
-                                    'Đã chi tiêu · $expensePct%',
-                                    AppColors.secondary,
-                                  ),
-                                  _legend(
-                                    'Tiền dư · $surplusPct%',
-                                    AppColors.primary,
-                                  ),
-                                ],
+                              Text(
+                                'Bạn đã giữ lại được $surplusPct% thu nhập cho gia đình.',
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  color: AppColors.onSurfaceVariant,
+                                ),
                               ),
                             ],
                           ),
-                        ],
-                      ),
+                        ),
+                        const Text('🌱', style: TextStyle(fontSize: 22)),
+                      ],
                     ),
                   ),
-                  // Spending by Category (Chi theo danh mục)
+                  const SizedBox(height: 12),
+
+                  // Summary Metrics Ledger Card (3 Key Indicators)
                   Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
@@ -238,7 +241,7 @@ class _ReportScreenState extends State<ReportScreen> {
                       borderRadius: BorderRadius.circular(16),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withOpacity(0.02),
+                          color: Colors.black.withValues(alpha: 0.02),
                           blurRadius: 10,
                           offset: const Offset(0, 2),
                         ),
@@ -248,10 +251,428 @@ class _ReportScreenState extends State<ReportScreen> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          crossAxisAlignment: WrapCrossAlignment.center,
                           spacing: 8,
                           runSpacing: 4,
                           children: [
-                            const Wrap(
+                            const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.account_balance_wallet,
+                                  size: 16,
+                                  color: AppColors.primary,
+                                ),
+                                SizedBox(width: 6),
+                                Flexible(
+                                  child: Text(
+                                    'Cân đối thu chi gia đình',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.onSurface,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            Text(
+                              periodLabel,
+                              style: const TextStyle(
+                                fontSize: 11,
+                                color: AppColors.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            // Metric 1: Income
+                            Expanded(
+                              child: Container(
+                                padding: const EdgeInsets.all(10),
+                                decoration: BoxDecoration(
+                                  color: AppColors.surfaceContainerLow,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Row(
+                                      children: [
+                                        Icon(
+                                          Icons.arrow_downward,
+                                          size: 13,
+                                          color: AppColors.tertiary,
+                                        ),
+                                        SizedBox(width: 2),
+                                        Expanded(
+                                          child: Text(
+                                            'Tổng thu',
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w600,
+                                              color: AppColors.tertiary,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      '${formatVnd(totalIncome)} ₫',
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.tertiary,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      '$incomeCount khoản',
+                                      style: const TextStyle(
+                                        fontSize: 10,
+                                        color: AppColors.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            // Metric 2: Expense
+                            Expanded(
+                              child: Container(
+                                padding: const EdgeInsets.all(10),
+                                decoration: BoxDecoration(
+                                  color: AppColors.surfaceContainerLow,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Row(
+                                      children: [
+                                        Icon(
+                                          Icons.arrow_upward,
+                                          size: 13,
+                                          color: AppColors.secondary,
+                                        ),
+                                        SizedBox(width: 2),
+                                        Expanded(
+                                          child: Text(
+                                            'Tổng chi',
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w600,
+                                              color: AppColors.secondary,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      '${formatVnd(totalExpense)} ₫',
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.secondary,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      '$expenseCount khoản',
+                                      style: const TextStyle(
+                                        fontSize: 10,
+                                        color: AppColors.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            // Metric 3: Surplus
+                            Expanded(
+                              child: Container(
+                                padding: const EdgeInsets.all(10),
+                                decoration: BoxDecoration(
+                                  color: AppColors.primaryFixed.withValues(
+                                    alpha: 0.35,
+                                  ),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Row(
+                                      children: [
+                                        Icon(
+                                          Icons.savings,
+                                          size: 13,
+                                          color: AppColors.primary,
+                                        ),
+                                        SizedBox(width: 2),
+                                        Expanded(
+                                          child: Text(
+                                            'Chênh lệch',
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w600,
+                                              color: AppColors.primary,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      surplusText,
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.primary,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      'Dư $surplusPct%',
+                                      style: const TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w600,
+                                        color: AppColors.primary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+
+                  // Financial Structure Visual Doughnut Card
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: AppColors.surfaceContainerLowest,
+                      borderRadius: BorderRadius.circular(16),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.02),
+                          blurRadius: 10,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 8,
+                          runSpacing: 4,
+                          children: [
+                            const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.donut_large,
+                                  size: 16,
+                                  color: AppColors.primary,
+                                ),
+                                SizedBox(width: 6),
+                                Flexible(
+                                  child: Text(
+                                    'Cơ cấu dòng tiền',
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.onSurface,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            Text(
+                              'Tổng: ${formatVnd(totalIncome)} ₫',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                color: AppColors.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+                        Row(
+                          children: [
+                            // Donut Chart
+                            SizedBox(
+                              width: 100,
+                              height: 100,
+                              child: CustomPaint(
+                                painter: DonutChartPainter(
+                                  surplusPercentage: surplusPct.toDouble(),
+                                  expensePercentage: expensePct.toDouble(),
+                                ),
+                                child: Center(
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        '$surplusPct%',
+                                        style: const TextStyle(
+                                          fontSize: 18,
+                                          fontWeight: FontWeight.w800,
+                                          color: AppColors.primary,
+                                        ),
+                                      ),
+                                      const Text(
+                                        'Dư tiền',
+                                        style: TextStyle(
+                                          fontSize: 9,
+                                          color: AppColors.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 16),
+                            // Legend & Insights
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      const Expanded(
+                                        child: Row(
+                                          children: [
+                                            CircleAvatar(
+                                              radius: 4,
+                                              backgroundColor: AppColors.primary,
+                                            ),
+                                            SizedBox(width: 6),
+                                            Flexible(
+                                              child: Text(
+                                                'Tiết kiệm / Dư',
+                                                style: TextStyle(
+                                                  fontSize: 12,
+                                                  color: AppColors.onSurface,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        surplusText,
+                                        style: const TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppColors.primary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Row(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      const Expanded(
+                                        child: Row(
+                                          children: [
+                                            CircleAvatar(
+                                              radius: 4,
+                                              backgroundColor:
+                                                  AppColors.secondary,
+                                            ),
+                                            SizedBox(width: 6),
+                                            Flexible(
+                                              child: Text(
+                                                'Đã chi tiêu',
+                                                style: TextStyle(
+                                                  fontSize: 12,
+                                                  color: AppColors.onSurface,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        '${formatVnd(totalExpense)} ₫',
+                                        style: const TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppColors.secondary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 10),
+                                  const Divider(
+                                    height: 1,
+                                    color: AppColors.surfaceContainer,
+                                  ),
+                                  const SizedBox(height: 8),
+                                  const Text(
+                                    'Biểu đồ thể hiện tỷ lệ chi và phần dư của kỳ đã chọn.',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      height: 1.35,
+                                      color: AppColors.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+
+                  // Spending by Category (Chi theo danh mục)
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: AppColors.surfaceContainerLowest,
+                      borderRadius: BorderRadius.circular(16),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.02),
+                          blurRadius: 10,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 8,
+                          runSpacing: 4,
+                          children: [
+                            const Row(
+                              mainAxisSize: MainAxisSize.min,
                               children: [
                                 Icon(
                                   Icons.equalizer,
@@ -259,12 +680,14 @@ class _ReportScreenState extends State<ReportScreen> {
                                   color: AppColors.primary,
                                 ),
                                 SizedBox(width: 6),
-                                Text(
-                                  'Chi theo danh mục',
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.onSurface,
+                                Flexible(
+                                  child: Text(
+                                    'Chi theo danh mục',
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.onSurface,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -272,7 +695,7 @@ class _ReportScreenState extends State<ReportScreen> {
                             Text(
                               'Tổng chi: ${formatVnd(totalExpense)} ₫',
                               style: const TextStyle(
-                                fontSize: 12,
+                                fontSize: 11,
                                 color: AppColors.onSurfaceVariant,
                               ),
                             ),
@@ -287,14 +710,10 @@ class _ReportScreenState extends State<ReportScreen> {
                               padding: const EdgeInsets.only(bottom: 8),
                               child: _buildCategoryBar(
                                 icon:
-                                    categories[entry.key.id]?.icon ??
+                                    categories[entry.key]?.icon ??
                                     Icons.category,
-                                name:
-                                    categories[entry.key.id]?.name ??
-                                    entry.key.legacyName ??
-                                    'Danh mục cũ',
-                                subtitle:
-                                    categories[entry.key.id]?.subtitle ?? '',
+                                name: entry.key,
+                                subtitle: categories[entry.key]?.subtitle ?? '',
                                 amount: entry.value,
                                 percentage: entry.value / totalExpense,
                                 percentLabel:
@@ -307,20 +726,24 @@ class _ReportScreenState extends State<ReportScreen> {
                   ),
                   const SizedBox(height: 12),
 
-                  // Family Ledger Mindful Tip & Export Card
+                  if (monthlyBudgets.isNotEmpty) ...[
+                    _buildBudgetSection(month, monthlyBudgets),
+                    const SizedBox(height: 12),
+                  ],
+
+                  // Dynamic Ledger Insight Card
                   Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: AppColors.surfaceContainerHigh.withOpacity(0.6),
+                      color: AppColors.surfaceContainerHigh.withValues(alpha: 0.6),
                       borderRadius: BorderRadius.circular(16),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Wrap(
-                          spacing: 8,
+                        Row(
                           children: [
-                            CircleAvatar(
+                            const CircleAvatar(
                               radius: 14,
                               backgroundColor: AppColors.primaryContainer,
                               child: Icon(
@@ -329,81 +752,27 @@ class _ReportScreenState extends State<ReportScreen> {
                                 color: Colors.white,
                               ),
                             ),
-                            SizedBox(width: 8),
-                            Text(
-                              'Gợi ý cho tuần tới',
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.onSurface,
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                tip.title,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.onSurface,
+                                ),
                               ),
                             ),
                           ],
                         ),
                         const SizedBox(height: 6),
-                        const Text(
-                          'Mức chi tiêu của bạn đang được tối ưu rất xuất sắc. Bạn có thể dự trù thêm ngân sách mua sắm hoặc chuẩn bị quỹ dự phòng khẩn cấp cho gia đình.',
-                          style: TextStyle(
-                            fontSize: 12,
+                        Text(
+                          tip.body,
+                          style: const TextStyle(
+                            fontSize: 11,
                             height: 1.4,
                             color: AppColors.onSurfaceVariant,
                           ),
-                        ),
-                        const SizedBox(height: 12),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            ElevatedButton.icon(
-                              onPressed: () {
-                                TopNoticeHost.show(
-                                  context,
-                                  'Tính năng xuất PDF đang được chuẩn bị',
-                                );
-                              },
-                              icon: const Icon(Icons.file_download, size: 16),
-                              label: const Text('Xuất báo cáo PDF'),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor:
-                                    AppColors.surfaceContainerLowest,
-                                foregroundColor: AppColors.primary,
-                                elevation: 1,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 8,
-                                ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                textStyle: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            TextButton.icon(
-                              onPressed: () {
-                                TopNoticeHost.show(
-                                  context,
-                                  'Chia sẻ báo cáo tài chính gia đình',
-                                );
-                              },
-                              icon: const Icon(Icons.share, size: 16),
-                              label: const Text('Chia sẻ'),
-                              style: TextButton.styleFrom(
-                                foregroundColor: AppColors.onSurfaceVariant,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 8,
-                                ),
-                                textStyle: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          ],
                         ),
                       ],
                     ),
@@ -412,6 +781,213 @@ class _ReportScreenState extends State<ReportScreen> {
               ),
             ),
           ),
+        ],
+      ),
+    );
+  }
+
+  List<({CategoryItem category, CategoryBudget budget, int spent})>
+  _collectBudgets(AppState state, DateTime month) {
+    final items =
+        <({CategoryItem category, CategoryBudget budget, int spent})>[];
+    for (final category in state.expenseCategories) {
+      final budget = state.effectiveBudget(category.id, month);
+      if (budget == null) {
+        continue;
+      }
+      items.add((
+        category: category,
+        budget: budget,
+        spent: state.spentForCategory(category.name, month),
+      ));
+    }
+    items.sort(
+      (a, b) => (b.spent / b.budget.limit).compareTo(a.spent / a.budget.limit),
+    );
+    return items;
+  }
+
+  ({String title, String body}) _buildReportTip({
+    required int totalIncome,
+    required int totalExpense,
+    required int surplus,
+    required int surplusPct,
+    required String? topExpenseCategory,
+    required List<({CategoryItem category, CategoryBudget budget, int spent})>
+    exceededBudgets,
+  }) {
+    if (exceededBudgets.isNotEmpty) {
+      final top = exceededBudgets.first;
+      final over = top.spent - top.budget.limit;
+      return (
+        title: 'Cảnh báo vượt hạn mức',
+        body:
+            'Danh mục ${top.category.name} đã vượt hạn mức ${formatVnd(over)} ₫'
+            '${exceededBudgets.length > 1 ? ' (và ${exceededBudgets.length - 1} danh mục khác)' : ''}. '
+            'Hãy cân nhắc giảm bớt khoản chi ở nhóm này.',
+      );
+    }
+    if (totalIncome == 0 && totalExpense == 0) {
+      return (
+        title: 'Chưa có dữ liệu trong kỳ',
+        body:
+            'Ghi lại các khoản thu và chi trong kỳ này để xem phân tích cơ cấu dòng tiền và phân bổ theo danh mục.',
+      );
+    }
+    if (surplus < 0) {
+      return (
+        title: 'Cần cân đối lại chi tiêu',
+        body:
+            'Chi tiêu kỳ này đang vượt thu nhập ${formatVnd(surplus.abs())} ₫'
+            '${topExpenseCategory != null ? ', cao nhất ở mục $topExpenseCategory' : ''}. '
+            'Hãy rà soát lại các khoản chi lớn.',
+      );
+    }
+    if (totalIncome == 0) {
+      return (
+        title: 'Theo dõi khoản chi trong kỳ',
+        body:
+            'Tổng chi kỳ này là ${formatVnd(totalExpense)} ₫'
+            '${topExpenseCategory != null ? ', tập trung nhiều nhất ở $topExpenseCategory' : ''}.',
+      );
+    }
+    if (surplusPct < 20) {
+      return (
+        title: 'Biên độ tiết kiệm còn mỏng',
+        body:
+            'Bạn giữ lại được $surplusPct% thu nhập kỳ này'
+            '${topExpenseCategory != null ? ' (chi nhiều nhất cho $topExpenseCategory)' : ''}. '
+            'Cân nhắc đặt hạn mức cho các danh mục chi chính.',
+      );
+    }
+    return (
+      title: 'Tình hình thu chi tích cực',
+      body:
+          'Bạn đã giữ lại được $surplusPct% thu nhập (${formatVnd(surplus)} ₫)'
+          '${topExpenseCategory != null ? ', mục chi lớn nhất là $topExpenseCategory' : ''}. '
+          'Tiếp tục duy trì nhịp chi tiêu này nhé!',
+    );
+  }
+
+  Widget _buildBudgetSection(
+    DateTime month,
+    List<({CategoryItem category, CategoryBudget budget, int spent})> items,
+  ) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.02),
+            blurRadius: 10,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Row(
+                children: [
+                  Icon(Icons.savings_outlined, size: 16, color: AppColors.primary),
+                  SizedBox(width: 6),
+                  Text(
+                    'Ngân sách theo danh mục',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.onSurface,
+                    ),
+                  ),
+                ],
+              ),
+              Text(
+                'Tháng ${month.month}/${month.year}',
+                style: const TextStyle(
+                  fontSize: 11,
+                  color: AppColors.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          for (final entry in items) ...[
+            Builder(
+              builder: (context) {
+                final remaining = entry.budget.limit - entry.spent;
+                final exceeded = remaining < 0;
+                final progress = (entry.spent / entry.budget.limit).clamp(
+                  0.0,
+                  1.0,
+                );
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            entry.category.icon,
+                            size: 16,
+                            color: entry.category.iconColor,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              entry.category.name,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.onSurface,
+                              ),
+                            ),
+                          ),
+                          Text(
+                            exceeded
+                                ? 'Vượt ${formatVnd(remaining.abs())} ₫'
+                                : 'Còn ${formatVnd(remaining)} ₫',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: exceeded
+                                  ? AppColors.error
+                                  : AppColors.primary,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(3),
+                        child: LinearProgressIndicator(
+                          value: progress,
+                          minHeight: 5,
+                          backgroundColor: AppColors.surfaceContainer,
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            exceeded ? AppColors.error : AppColors.primary,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Đã chi ${formatVnd(entry.spent)} / ${formatVnd(entry.budget.limit)} ₫',
+                        style: const TextStyle(
+                          fontSize: 10,
+                          color: AppColors.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ],
         ],
       ),
     );
@@ -492,33 +1068,6 @@ class _ReportScreenState extends State<ReportScreen> {
     );
   }
 
-  Widget _legend(String label, Color color) => Wrap(
-    spacing: 8,
-    crossAxisAlignment: WrapCrossAlignment.center,
-    children: [
-      ExcludeSemantics(child: Icon(Icons.circle, size: 10, color: color)),
-      Text(label),
-    ],
-  );
-
-  Widget _metric(
-    BuildContext context,
-    String label,
-    String amount, [
-    String? detail,
-  ]) {
-    final style = Theme.of(context).textTheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(label, style: style.bodyMedium),
-        Text(amount, style: style.titleMedium),
-        if (detail != null) Text(detail, style: style.bodySmall),
-      ],
-    );
-  }
-
   Widget _buildCategoryBar({
     required IconData icon,
     required String name,
@@ -573,7 +1122,7 @@ class _ReportScreenState extends State<ReportScreen> {
                     Text(
                       subtitle,
                       style: const TextStyle(
-                        fontSize: 12,
+                        fontSize: 10,
                         color: AppColors.onSurfaceVariant,
                       ),
                     ),
@@ -596,7 +1145,7 @@ class _ReportScreenState extends State<ReportScreen> {
                   Text(
                     percentLabel,
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: 10,
                       fontWeight: FontWeight.w600,
                       color: isActive
                           ? AppColors.secondary

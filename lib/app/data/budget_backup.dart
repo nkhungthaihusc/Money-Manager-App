@@ -99,8 +99,9 @@ class BudgetBackup {
   static TransactionItem readTransaction(Map data) {
     final rawDate = data['dateTime'] as String;
     final date = DateTime.parse(rawDate);
-    if (date.toIso8601String() != rawDate)
+    if (date.toIso8601String() != rawDate) {
       throw const FormatException('Invalid transaction date');
+    }
     return TransactionItem(
       id: data['id'] as String,
       title: data['title'] as String,

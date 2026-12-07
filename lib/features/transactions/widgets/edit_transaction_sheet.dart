@@ -59,7 +59,7 @@ class _EditTransactionSheetState extends State<EditTransactionSheet> {
     final updated = widget.transaction.copyWith(
       amount: amount,
       title: title.isEmpty ? widget.transaction.title : title,
-      paymentMethod: _paymentMethodController.text.trim(),
+      paymentMethod: _selectedPaymentMethod,
       note: _noteController.text.trim(),
     );
     _submit(() => widget.onSave(updated));
@@ -70,8 +70,9 @@ class _EditTransactionSheetState extends State<EditTransactionSheet> {
     setState(() => _isWriting = true);
     try {
       await action();
-      if (mounted && ModalRoute.of(context)?.isCurrent == true)
+      if (mounted && ModalRoute.of(context)?.isCurrent == true) {
         Navigator.of(context).pop();
+      }
     } catch (_) {
       if (!mounted) return;
       setState(() => _isWriting = false);
@@ -102,6 +103,7 @@ class _EditTransactionSheetState extends State<EditTransactionSheet> {
     text: widget.transaction.paymentMethod,
   );
   late TextEditingController _noteController;
+  late String _selectedPaymentMethod;
 
   @override
   void initState() {
@@ -110,6 +112,7 @@ class _EditTransactionSheetState extends State<EditTransactionSheet> {
     _noteController = TextEditingController(
       text: widget.transaction.note ?? '',
     );
+    _selectedPaymentMethod = widget.transaction.paymentMethod;
   }
 
   @override
@@ -200,8 +203,9 @@ class _EditTransactionSheetState extends State<EditTransactionSheet> {
                       inputFormatters: const [VndThousandsInputFormatter()],
                       enabled: !_isWriting,
                       onChanged: (_) {
-                        if (_amountError != null)
+                        if (_amountError != null) {
                           setState(() => _amountError = null);
+                        }
                       },
                       decoration: InputDecoration(
                         labelText: 'Số tiền giao dịch',
@@ -227,7 +231,7 @@ class _EditTransactionSheetState extends State<EditTransactionSheet> {
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(
-                        t.category,
+                        '${t.category} • $_selectedPaymentMethod',
                         style: const TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w500,
@@ -269,14 +273,33 @@ class _EditTransactionSheetState extends State<EditTransactionSheet> {
                 ),
               ),
               const SizedBox(height: 12),
-              TextField(
-                controller: _paymentMethodController,
-                enabled: !_isWriting,
-                decoration: const InputDecoration(
-                  labelText: 'Phương thức thanh toán',
-                  hintText: 'Tiền mặt, chuyển khoản, ghi nợ…',
-                  border: OutlineInputBorder(),
+              // Payment Method Picker
+              const Text(
+                'Phương thức thanh toán',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.onSurfaceVariant,
                 ),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final method in {
+                    ...TransactionItem.defaultPaymentMethods,
+                    t.paymentMethod,
+                  })
+                    ChoiceChip(
+                      label: Text(method),
+                      selected: _selectedPaymentMethod == method,
+                      onSelected: _isWriting
+                          ? null
+                          : (_) =>
+                                setState(() => _selectedPaymentMethod = method),
+                    ),
+                ],
               ),
               const SizedBox(height: 12),
               // Note Input

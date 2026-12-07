@@ -40,7 +40,9 @@ class TransactionTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final isExpense = transaction.isExpense;
     final amountColor = isExpense ? AppColors.secondary : AppColors.tertiary;
-    final iconBgColor = isExpense ? AppColors.secondaryFixed.withOpacity(0.6) : AppColors.tertiaryFixed.withOpacity(0.6);
+    final iconBgColor = isExpense
+        ? AppColors.secondaryFixed.withValues(alpha: 0.6)
+        : AppColors.tertiaryFixed.withValues(alpha: 0.6);
     final iconColor = isExpense ? AppColors.secondary : AppColors.tertiary;
 
     // Time formatting: e.g. 08:30 or Hôm nay, 08:30
@@ -95,7 +97,7 @@ class TransactionTile extends StatelessWidget {
                         decoration: BoxDecoration(
                           color: isExpense
                               ? AppColors.surfaceContainerHigh
-                              : AppColors.tertiaryFixed.withOpacity(0.4),
+                              : AppColors.tertiaryFixed.withValues(alpha: 0.4),
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Text(
