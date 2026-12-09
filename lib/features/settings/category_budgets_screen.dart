@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:money_manager_app/app/app_state.dart';
+import 'package:money_manager_app/features/currencies/data/default_currencies.dart';
 import 'package:money_manager_app/features/settings/models/category.dart';
 import 'package:money_manager_app/features/settings/models/category_budget.dart';
 import 'package:money_manager_app/shared/formatting/currency_formatter.dart';
@@ -34,6 +35,10 @@ class _CategoryBudgetsScreenState extends State<CategoryBudgetsScreen> {
         period: recurring
             ? 'Lặp mỗi tháng'
             : 'Tháng ${month.month}/${month.year}',
+        currencyCode: widget.state.baseCurrencyCode,
+        initialLimitInBase: existing == null
+            ? null
+            : widget.state.budgetLimitInBase(existing),
         existing: existing,
       ),
     );
@@ -48,6 +53,7 @@ class _CategoryBudgetsScreenState extends State<CategoryBudgetsScreen> {
             categoryId: category.id,
             limit: result,
             month: recurring ? null : month,
+            currencyCode: widget.state.baseCurrencyCode,
           ),
         );
       }
@@ -116,7 +122,10 @@ class _CategoryBudgetsScreenState extends State<CategoryBudgetsScreen> {
   Widget _categoryCard(CategoryItem category, DateTime month) {
     final budget = widget.state.effectiveBudget(category.id, month);
     final spent = widget.state.spentForCategory(category.name, month);
-    final remaining = budget == null ? 0 : budget.limit - spent;
+    final limitInBase = budget == null
+        ? 0
+        : widget.state.budgetLimitInBase(budget);
+    final remaining = budget == null ? 0 : limitInBase - spent;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(12),
@@ -136,20 +145,25 @@ class _CategoryBudgetsScreenState extends State<CategoryBudgetsScreen> {
               ],
             ),
             const SizedBox(height: 6),
-            Text('Đã chi ${formatVnd(spent)} ₫'),
+            Text(
+              'Đã chi ${formatCurrencyAmount(spent, widget.state.baseCurrencyCode)}',
+            ),
             if (budget == null)
               const Text('Chưa đặt hạn mức')
             else ...[
               Text(
-                'Hạn mức ${formatVnd(budget.limit)} ₫ · ${budget.month == null ? 'Lặp mỗi tháng' : 'Riêng tháng này'}',
+                'Hạn mức ${formatCurrencyAmount(limitInBase, widget.state.baseCurrencyCode)} · ${budget.month == null ? 'Lặp mỗi tháng' : 'Riêng tháng này'}',
               ),
               Text(
                 remaining < 0
-                    ? 'Vượt ${formatVnd(remaining)} ₫'
-                    : 'Còn ${formatVnd(remaining)} ₫',
+                    ? 'Vượt ${formatCurrencyAmount(remaining, widget.state.baseCurrencyCode)}'
+                    : 'Còn ${formatCurrencyAmount(remaining, widget.state.baseCurrencyCode)}',
               ),
               LinearProgressIndicator(
-                value: (spent / budget.limit).clamp(0.0, 1.0),
+                value: (spent / (limitInBase <= 0 ? 1 : limitInBase)).clamp(
+                  0.0,
+                  1.0,
+                ),
               ),
             ],
             Wrap(
@@ -179,11 +193,15 @@ class _BudgetDialog extends StatefulWidget {
   const _BudgetDialog({
     required this.category,
     required this.period,
+    this.currencyCode = 'VND',
+    this.initialLimitInBase,
     this.existing,
   });
 
   final String category;
   final String period;
+  final String currencyCode;
+  final int? initialLimitInBase;
   final CategoryBudget? existing;
 
   @override
@@ -197,28 +215,32 @@ class _BudgetDialogState extends State<_BudgetDialog> {
   @override
   Widget build(BuildContext context) {
     final existing = widget.existing;
+    final currency = CurrencyRegistry.byCode(widget.currencyCode);
+    final prefill = widget.initialLimitInBase ?? existing?.limit;
     return AlertDialog(
       title: Text(widget.category),
       content: Form(
         key: _form,
         child: TextFormField(
           autofocus: true,
-          initialValue: existing == null ? '' : formatVnd(existing.limit),
-          keyboardType: TextInputType.number,
-          inputFormatters: const [VndThousandsInputFormatter()],
+          initialValue: prefill == null
+              ? ''
+              : formatCurrencyInput(prefill, widget.currencyCode),
+          keyboardType: TextInputType.numberWithOptions(
+            decimal: currency.decimalDigits > 0,
+          ),
+          inputFormatters: [
+            CurrencyAmountInputFormatter(
+              decimalDigits: currency.decimalDigits,
+            ),
+          ],
           decoration: InputDecoration(
-            labelText: 'Hạn mức VND',
+            labelText: 'Hạn mức (${currency.code})',
+            suffixText: currency.symbol,
             helperText: widget.period,
           ),
           validator: (value) {
-            final text = (value ?? '').trim();
-            final plain = RegExp(r'^[0-9]+$').hasMatch(text);
-            final grouped = RegExp(
-              r'^[0-9]{1,3}(?:\.[0-9]{3})+$',
-            ).hasMatch(text);
-            _amount = plain || grouped
-                ? int.tryParse(text.replaceAll('.', ''))
-                : null;
+            _amount = parseCurrencyMinorUnits(value ?? '', widget.currencyCode);
             return (_amount ?? 0) <= 0 ? 'Nhập số tiền lớn hơn 0.' : null;
           },
         ),

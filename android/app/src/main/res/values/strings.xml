@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_balance_label">Số dư hiện tại</string>
+    <string name="widget_balance_desc">Hiển thị tổng số dư ví hiện tại (hỗ trợ ẩn số dư)</string>
+    <string name="widget_stats_label">Thống kê thu chi</string>
+    <string name="widget_stats_desc">Tổng số dư cùng thu, chi tháng hiện tại và ví chính</string>
+    <string name="widget_quick_add_label">Ghi nhanh thu chi</string>
+    <string name="widget_quick_add_desc">Lối tắt thêm nhanh khoản chi tiêu hoặc thu nhập</string>
+</resources>

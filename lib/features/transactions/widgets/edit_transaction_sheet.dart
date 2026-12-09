@@ -1,17 +1,22 @@
 import 'package:flutter/material.dart';
+import 'package:money_manager_app/features/currencies/data/default_currencies.dart';
+import 'package:money_manager_app/features/currencies/models/currency_info.dart';
 import 'package:money_manager_app/features/transactions/models/transaction.dart';
+import 'package:money_manager_app/features/wallets/models/wallet.dart';
 import 'package:money_manager_app/shared/formatting/currency_formatter.dart';
 import 'package:money_manager_app/shared/theme/app_colors.dart';
 import 'package:money_manager_app/shared/widgets/top_notice.dart';
 
 class EditTransactionSheet extends StatefulWidget {
   final TransactionItem transaction;
+  final List<Wallet> wallets;
   final Future<void> Function(TransactionItem) onSave;
   final Future<Future<void> Function()?> Function() onDelete;
 
   const EditTransactionSheet({
     super.key,
     required this.transaction,
+    this.wallets = const [],
     required this.onSave,
     required this.onDelete,
   });
@@ -19,6 +24,7 @@ class EditTransactionSheet extends StatefulWidget {
   static Future<void> show(
     BuildContext context, {
     required TransactionItem transaction,
+    List<Wallet> wallets = const [],
     required Future<void> Function(TransactionItem) onSave,
     required Future<Future<void> Function()?> Function() onDelete,
   }) {
@@ -28,6 +34,7 @@ class EditTransactionSheet extends StatefulWidget {
       backgroundColor: Colors.transparent,
       builder: (ctx) => EditTransactionSheet(
         transaction: transaction,
+        wallets: wallets,
         onSave: onSave,
         onDelete: onDelete,
       ),
@@ -45,13 +52,29 @@ class _EditTransactionSheetState extends State<EditTransactionSheet> {
   bool _isWriting = false;
   String? _amountError;
 
+  CurrencyInfo get _currencyInfo {
+    if (widget.wallets.isEmpty) return CurrencyRegistry.byCode('VND');
+    final wallet = widget.wallets.firstWhere(
+      (w) => w.id == _selectedWalletId,
+      orElse: () => widget.wallets.first,
+    );
+    return CurrencyRegistry.byCode(wallet.currencyCode);
+  }
+
   void _save() {
     final input = _amountInput.text.trim();
-    final amount = _amountPattern.hasMatch(input)
-        ? int.tryParse(input.replaceAll('.', ''))
-        : null;
+    final info = _currencyInfo;
+    final amount = info.decimalDigits == 0
+        ? (_amountPattern.hasMatch(input)
+              ? int.tryParse(input.replaceAll('.', ''))
+              : null)
+        : parseCurrencyMinorUnits(input, info.code);
     if (amount == null || amount <= 0) {
-      setState(() => _amountError = 'Nhập số tiền nguyên lớn hơn 0.');
+      setState(
+        () => _amountError = info.decimalDigits == 0
+            ? 'Nhập số tiền nguyên lớn hơn 0.'
+            : 'Nhập số tiền lớn hơn 0.',
+      );
       return;
     }
 
@@ -60,6 +83,7 @@ class _EditTransactionSheetState extends State<EditTransactionSheet> {
       amount: amount,
       title: title.isEmpty ? widget.transaction.title : title,
       paymentMethod: _selectedPaymentMethod,
+      walletId: _selectedWalletId,
       note: _noteController.text.trim(),
     );
     _submit(() => widget.onSave(updated));
@@ -97,13 +121,19 @@ class _EditTransactionSheetState extends State<EditTransactionSheet> {
 
   TextEditingController? _amountController;
   TextEditingController get _amountInput => _amountController ??=
-      TextEditingController(text: formatVnd(widget.transaction.amount));
+      TextEditingController(
+        text: formatCurrencyInput(
+          widget.transaction.amount,
+          _currencyInfo.code,
+        ),
+      );
   late TextEditingController _titleController;
   late final _paymentMethodController = TextEditingController(
     text: widget.transaction.paymentMethod,
   );
   late TextEditingController _noteController;
   late String _selectedPaymentMethod;
+  String? _selectedWalletId;
 
   @override
   void initState() {
@@ -113,6 +143,12 @@ class _EditTransactionSheetState extends State<EditTransactionSheet> {
       text: widget.transaction.note ?? '',
     );
     _selectedPaymentMethod = widget.transaction.paymentMethod;
+    if (widget.wallets.isNotEmpty) {
+      final currentId = widget.transaction.walletId;
+      final exists =
+          currentId != null && widget.wallets.any((w) => w.id == currentId);
+      _selectedWalletId = exists ? currentId : widget.wallets.first.id;
+    }
   }
 
   @override
@@ -135,7 +171,7 @@ class _EditTransactionSheetState extends State<EditTransactionSheet> {
         bottom: MediaQuery.of(context).viewInsets.bottom,
       ),
       child: Container(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           color: AppColors.surfaceContainerLowest,
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
@@ -161,7 +197,7 @@ class _EditTransactionSheetState extends State<EditTransactionSheet> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Row(
+                  Row(
                     children: [
                       Icon(Icons.edit_note, color: AppColors.primary, size: 24),
                       SizedBox(width: 8),
@@ -199,8 +235,14 @@ class _EditTransactionSheetState extends State<EditTransactionSheet> {
                   children: [
                     TextField(
                       controller: _amountInput,
-                      keyboardType: TextInputType.number,
-                      inputFormatters: const [VndThousandsInputFormatter()],
+                      keyboardType: TextInputType.numberWithOptions(
+                        decimal: _currencyInfo.decimalDigits > 0,
+                      ),
+                      inputFormatters: [
+                        CurrencyAmountInputFormatter(
+                          decimalDigits: _currencyInfo.decimalDigits,
+                        ),
+                      ],
                       enabled: !_isWriting,
                       onChanged: (_) {
                         if (_amountError != null) {
@@ -210,7 +252,7 @@ class _EditTransactionSheetState extends State<EditTransactionSheet> {
                       decoration: InputDecoration(
                         labelText: 'Số tiền giao dịch',
                         prefixText: isExpense ? '− ' : '+ ',
-                        suffixText: '₫',
+                        suffixText: _currencyInfo.symbol,
                         errorText: _amountError,
                         border: const OutlineInputBorder(),
                       ),
@@ -232,7 +274,7 @@ class _EditTransactionSheetState extends State<EditTransactionSheet> {
                       ),
                       child: Text(
                         '${t.category} • $_selectedPaymentMethod',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w500,
                           color: AppColors.onSurface,
@@ -244,7 +286,7 @@ class _EditTransactionSheetState extends State<EditTransactionSheet> {
               ),
               const SizedBox(height: 16),
               // Title Input
-              const Text(
+              Text(
                 'Tên khoản thu chi',
                 style: TextStyle(
                   fontSize: 12,
@@ -265,7 +307,7 @@ class _EditTransactionSheetState extends State<EditTransactionSheet> {
                     border: InputBorder.none,
                     hintText: 'Nhập tên khoản...',
                   ),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
                     color: AppColors.onSurface,
@@ -274,7 +316,7 @@ class _EditTransactionSheetState extends State<EditTransactionSheet> {
               ),
               const SizedBox(height: 12),
               // Payment Method Picker
-              const Text(
+              Text(
                 'Phương thức thanh toán',
                 style: TextStyle(
                   fontSize: 12,
@@ -301,9 +343,37 @@ class _EditTransactionSheetState extends State<EditTransactionSheet> {
                     ),
                 ],
               ),
+              if (widget.wallets.length > 1) ...[
+                const SizedBox(height: 12),
+                Text(
+                  'Ví',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final wallet in widget.wallets)
+                      ChoiceChip(
+                        avatar: Icon(wallet.type.icon, size: 16),
+                        label: Text(wallet.name),
+                        selected: _selectedWalletId == wallet.id,
+                        onSelected: _isWriting
+                            ? null
+                            : (_) =>
+                                  setState(() => _selectedWalletId = wallet.id),
+                      ),
+                  ],
+                ),
+              ],
               const SizedBox(height: 12),
               // Note Input
-              const Text(
+              Text(
                 'Ghi chú',
                 style: TextStyle(
                   fontSize: 12,
@@ -324,7 +394,7 @@ class _EditTransactionSheetState extends State<EditTransactionSheet> {
                     border: InputBorder.none,
                     hintText: 'Thêm ghi chú...',
                   ),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
                     color: AppColors.onSurface,
                   ),

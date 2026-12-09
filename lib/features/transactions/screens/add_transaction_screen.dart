@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:money_manager_app/app/app_state.dart';
+import 'package:money_manager_app/features/currencies/data/default_currencies.dart';
+import 'package:money_manager_app/features/currencies/models/currency_info.dart';
+import 'package:money_manager_app/features/debts/models/debt_record.dart';
 import 'package:money_manager_app/features/transactions/models/transaction.dart';
 import 'package:money_manager_app/shared/formatting/currency_formatter.dart';
 import 'package:money_manager_app/shared/theme/app_colors.dart';
@@ -7,10 +10,12 @@ import 'package:money_manager_app/shared/widgets/top_notice.dart';
 
 class AddTransactionScreen extends StatefulWidget {
   final AppState state;
+  final bool initialIsExpense;
 
   const AddTransactionScreen({
     super.key,
     required this.state,
+    this.initialIsExpense = true,
   });
 
   @override
@@ -18,36 +23,86 @@ class AddTransactionScreen extends StatefulWidget {
 }
 
 class _AddTransactionScreenState extends State<AddTransactionScreen> {
-  bool _isExpense = true;
+  late bool _isExpense = widget.initialIsExpense;
   String _rawAmount = '0';
-  String _selectedCategory = 'Ăn uống';
+  late String _selectedCategory = widget.initialIsExpense
+      ? widget.state.expenseCategories.first.name
+      : widget.state.incomeCategories.first.name;
   String _selectedPaymentMethod = TransactionItem.defaultPaymentMethods.first;
+  late String _selectedWalletId = widget.state.defaultWallet.id;
   final TextEditingController _noteController = TextEditingController();
+  final TextEditingController _debtCounterpartyController =
+      TextEditingController();
+  bool _trackDebt = false;
+  DebtDirection _debtDirection = DebtDirection.lend;
   DateTime _selectedDate = DateTime.now();
   bool _isSaving = false;
 
   @override
   void dispose() {
     _noteController.dispose();
+    _debtCounterpartyController.dispose();
     super.dispose();
   }
 
-  int get _amountInt => int.tryParse(_rawAmount) ?? 0;
+  CurrencyInfo get _currencyInfo {
+    final wallet =
+        widget.state.walletById(_selectedWalletId) ??
+        widget.state.defaultWallet;
+    return CurrencyRegistry.byCode(wallet.currencyCode);
+  }
+
+  int get _amountInt {
+    if (_currencyInfo.decimalDigits == 0) {
+      return int.tryParse(_rawAmount) ?? 0;
+    }
+    return parseCurrencyMinorUnits(_rawAmount, _currencyInfo.code) ?? 0;
+  }
 
   String get _formattedAmount {
-    if (_amountInt == 0) return '0';
-    return formatVnd(_amountInt);
+    final info = _currencyInfo;
+    if (info.decimalDigits == 0) {
+      if (_amountInt == 0) return '0';
+      return formatVnd(_amountInt);
+    }
+    if (_rawAmount.contains('.')) {
+      final parts = _rawAmount.split('.');
+      final majorVal = int.tryParse(parts[0]) ?? 0;
+      final majorStr = formatDigitsWithSeparator(
+        majorVal.toString(),
+        separator: ',',
+      );
+      return '$majorStr.${parts[1]}';
+    }
+    final val = int.tryParse(_rawAmount) ?? 0;
+    if (val == 0) return '0';
+    return formatDigitsWithSeparator(val.toString(), separator: ',');
   }
 
   String get _amountInWords {
-    return amountToVietnameseWords(_amountInt);
+    return amountToVietnameseWords(
+      _amountInt,
+      currencyCode: _currencyInfo.code,
+    );
   }
 
   void _onKeyPress(String key) {
+    final info = _currencyInfo;
     setState(() {
+      if (key == '.') {
+        if (info.decimalDigits > 0 && !_rawAmount.contains('.')) {
+          _rawAmount = '$_rawAmount.';
+        }
+        return;
+      }
       if (key == '000') {
         if (_rawAmount != '0' && _rawAmount.length + 3 <= 11) {
           _rawAmount += '000';
+        }
+      } else if (_rawAmount.contains('.')) {
+        final frac = _rawAmount.split('.')[1];
+        if (frac.length < info.decimalDigits) {
+          _rawAmount += key;
         }
       } else {
         if (_rawAmount == '0') {
@@ -79,6 +134,14 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       );
       return;
     }
+    if (_trackDebt && _debtCounterpartyController.text.trim().isEmpty) {
+      TopNoticeHost.show(
+        context,
+        'Vui lòng nhập tên đối tác để theo dõi công nợ',
+        isError: true,
+      );
+      return;
+    }
 
     final categories = _isExpense
         ? widget.state.expenseCategories
@@ -97,12 +160,28 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       category: category.name,
       categoryId: category.id,
       paymentMethod: _selectedPaymentMethod,
+      walletId: _selectedWalletId,
       dateTime: _selectedDate,
       note: _noteController.text.trim(),
     );
 
     try {
       await widget.state.addTransaction(newTx);
+      if (_trackDebt) {
+        await widget.state.addDebt(
+          DebtRecord(
+            id: 'debt_${DateTime.now().microsecondsSinceEpoch}',
+            counterparty: _debtCounterpartyController.text.trim(),
+            direction: _debtDirection,
+            totalAmount: _amountInt,
+            walletId: _selectedWalletId,
+            dateTime: _selectedDate,
+            note: _noteController.text.trim(),
+            sourceTransactionId: newTx.id,
+            affectsWallet: false,
+          ),
+        );
+      }
     } catch (_) {
       if (!mounted) return;
       setState(() => _isSaving = false);
@@ -135,23 +214,27 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         final budget = widget.state.effectiveBudget(category.id, _selectedDate);
         if (budget == null) break;
         final spent = widget.state.spentForCategory(category.name, _selectedDate);
-        final remaining = budget.limit - spent - _amountInt;
+        final txConverted = widget.state.convertToBase(
+          _amountInt,
+          _currencyInfo.code,
+        );
+        final limitInBase = widget.state.budgetLimitInBase(budget);
+        final remaining = limitInBase - spent - txConverted;
         budgetHint = remaining < 0
-            ? 'Sau khoản này sẽ vượt hạn mức ${formatVnd(remaining)} ₫.'
-            : 'Sau khoản này còn ${formatVnd(remaining)} ₫ trong hạn mức tháng.';
+            ? 'Sau khoản này sẽ vượt hạn mức ${formatCurrencyAmount(remaining, widget.state.baseCurrencyCode)}.'
+            : 'Sau khoản này còn ${formatCurrencyAmount(remaining, widget.state.baseCurrencyCode)} trong hạn mức tháng.';
         break;
       }
     }
 
     return Scaffold(
-      backgroundColor: AppColors.background,
       appBar: AppBar(
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
           onPressed: () => Navigator.of(context).pop(),
         ),
         title: const Text('Thêm giao dịch'),
-        actions: const [
+        actions: [
           Padding(
             padding: EdgeInsets.only(right: 16),
             child: CircleAvatar(
@@ -181,14 +264,14 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                       Container(
                         width: 34,
                         height: 34,
-                        decoration: const BoxDecoration(
+                        decoration: BoxDecoration(
                           color: AppColors.surfaceContainer,
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(Icons.edit_note, size: 18, color: AppColors.primary),
+                        child: Icon(Icons.edit_note, size: 18, color: AppColors.primary),
                       ),
                       const SizedBox(width: 8),
-                      const Flexible(
+                      Flexible(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -220,7 +303,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                     ),
                     child: Text(
                       _selectedPaymentMethod,
-                      style: const TextStyle(fontSize: 11, color: AppColors.onSurfaceVariant),
+                      style: TextStyle(fontSize: 11, color: AppColors.onSurfaceVariant),
                     ),
                   ),
                 ],
@@ -242,6 +325,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                           setState(() {
                             _isExpense = true;
                             _selectedCategory = 'Ăn uống';
+                            _debtDirection = DebtDirection.lend;
                           });
                         },
                         child: Container(
@@ -289,6 +373,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                           setState(() {
                             _isExpense = false;
                             _selectedCategory = 'Thu nhập thêm';
+                            _debtDirection = DebtDirection.borrow;
                           });
                         },
                         child: Container(
@@ -351,7 +436,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                 ),
                 child: Column(
                   children: [
-                    const Text(
+                    Text(
                       'SỐ TIỀN GIAO DỊCH',
                       style: TextStyle(
                         fontSize: 11,
@@ -377,7 +462,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                         ),
                         const SizedBox(width: 4),
                         Text(
-                          '₫',
+                          _currencyInfo.symbol,
                           style: TextStyle(
                             fontSize: 20,
                             fontWeight: FontWeight.w700,
@@ -389,11 +474,23 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                     const SizedBox(height: 4),
                     Text(
                       _amountInWords,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
                         color: AppColors.onSurfaceVariant,
                       ),
                     ),
+                    if (_currencyInfo.code != widget.state.baseCurrencyCode &&
+                        _amountInt > 0) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        '≈ ${formatCurrencyAmount(widget.state.convertToBase(_amountInt, _currencyInfo.code), widget.state.baseCurrencyCode)}',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -450,24 +547,24 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                             Container(
                               width: 32,
                               height: 32,
-                              decoration: const BoxDecoration(
+                              decoration: BoxDecoration(
                                 color: AppColors.surfaceContainerHigh,
                                 shape: BoxShape.circle,
                               ),
-                              child: const Icon(Icons.calendar_today, size: 16, color: AppColors.primary),
+                              child: Icon(Icons.calendar_today, size: 16, color: AppColors.primary),
                             ),
                             const SizedBox(width: 10),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const Text(
+                                  Text(
                                     'Thời gian',
                                     style: TextStyle(fontSize: 10, color: AppColors.onSurfaceVariant),
                                   ),
                                   Text(
                                     '${_selectedDate.day}/${_selectedDate.month}/${_selectedDate.year}',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 13,
                                       fontWeight: FontWeight.w600,
                                       color: AppColors.onSurface,
@@ -476,7 +573,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                                 ],
                               ),
                             ),
-                            const Icon(Icons.expand_more, color: AppColors.outline, size: 18),
+                            Icon(Icons.expand_more, color: AppColors.outline, size: 18),
                           ],
                         ),
                       ),
@@ -490,7 +587,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                       spacing: 8,
                       runSpacing: 4,
                       children: [
-                        const Wrap(
+                        Wrap(
                           crossAxisAlignment: WrapCrossAlignment.center,
                           spacing: 4,
                           children: [
@@ -510,7 +607,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                         ),
                         Text(
                           '${categories.length} mục',
-                          style: const TextStyle(fontSize: 11, color: AppColors.primary),
+                          style: TextStyle(fontSize: 11, color: AppColors.primary),
                         ),
                       ],
                     ),
@@ -562,8 +659,85 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                     ),
                     const SizedBox(height: 12),
 
-                    // Field 3: Phương thức thanh toán
-                    const Text(
+                    if (widget.state.wallets.length > 1) ...[
+                      // Field 3: Ví sử dụng
+                      Text(
+                        'Ví',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      SizedBox(
+                        height: 36,
+                        child: ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: widget.state.wallets.length,
+                          separatorBuilder: (ctx, i) =>
+                              const SizedBox(width: 8),
+                          itemBuilder: (ctx, i) {
+                            final wallet = widget.state.wallets[i];
+                            final isSelected = _selectedWalletId == wallet.id;
+                            return GestureDetector(
+                              onTap: () {
+                                final prevDigits = _currencyInfo.decimalDigits;
+                                final nextDigits = CurrencyRegistry.byCode(
+                                  wallet.currencyCode,
+                                ).decimalDigits;
+                                setState(() {
+                                  _selectedWalletId = wallet.id;
+                                  if (prevDigits != nextDigits) {
+                                    _rawAmount = '0';
+                                  }
+                                });
+                              },
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 180),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 7,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: isSelected
+                                      ? AppColors.primary
+                                      : AppColors.surfaceContainerHigh,
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      wallet.type.icon,
+                                      size: 14,
+                                      color: isSelected
+                                          ? Colors.white
+                                          : AppColors.onSurface,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      wallet.name,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: isSelected
+                                            ? Colors.white
+                                            : AppColors.onSurface,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+
+                    // Field 4: Phương thức thanh toán
+                    Text(
                       'Phương thức',
                       style: TextStyle(
                         fontSize: 12,
@@ -618,7 +792,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                     const SizedBox(height: 12),
 
                     // Field 4: Ghi chú
-                    const Text(
+                    Text(
                       'Ghi chú',
                       style: TextStyle(
                         fontSize: 12,
@@ -635,20 +809,91 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                       ),
                       child: Row(
                         children: [
-                          const Icon(Icons.edit, size: 17, color: AppColors.outline),
+                          Icon(Icons.edit, size: 17, color: AppColors.outline),
                           const SizedBox(width: 8),
                           Expanded(
                             child: TextField(
                               controller: _noteController,
-                              decoration: const InputDecoration(
+                              decoration: InputDecoration(
                                 border: InputBorder.none,
                                 hintText: 'Ghi chú thêm (không bắt buộc)...',
                                 hintStyle: TextStyle(fontSize: 13, color: AppColors.outline),
                               ),
-                              style: const TextStyle(fontSize: 13, color: AppColors.onSurface),
+                              style: TextStyle(fontSize: 13, color: AppColors.onSurface),
                             ),
                           ),
                         ],
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+
+                    // Field 5: Theo dõi công nợ
+                    Material(
+                      color: AppColors.surfaceContainerLow,
+                      borderRadius: BorderRadius.circular(10),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 4,
+                        ),
+                        child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          SwitchListTile(
+                            contentPadding: EdgeInsets.zero,
+                            dense: true,
+                            title: Text(
+                              'Theo dõi công nợ',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.onSurface,
+                              ),
+                            ),
+                            subtitle: Text(
+                              'Ghi lại đối tác & số còn lại khi trả từng phần',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: AppColors.onSurfaceVariant,
+                              ),
+                            ),
+                            value: _trackDebt,
+                            onChanged: _isSaving
+                                ? null
+                                : (val) => setState(() => _trackDebt = val),
+                          ),
+                          if (_trackDebt) ...[
+                            const SizedBox(height: 4),
+                            Wrap(
+                              spacing: 8,
+                              children: [
+                                for (final dir in DebtDirection.values)
+                                  ChoiceChip(
+                                    label: Text(dir.label),
+                                    selected: _debtDirection == dir,
+                                    onSelected: _isSaving
+                                        ? null
+                                        : (_) => setState(
+                                            () => _debtDirection = dir,
+                                          ),
+                                  ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            TextField(
+                              controller: _debtCounterpartyController,
+                              enabled: !_isSaving,
+                              decoration: const InputDecoration(
+                                labelText: 'Đối tác',
+                                hintText: 'Ví dụ: An',
+                                border: OutlineInputBorder(),
+                                isDense: true,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                          ],
+                        ],
+                        ),
                       ),
                     ),
                     const SizedBox(height: 10),
@@ -662,12 +907,12 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                       ),
                       child: Row(
                         children: [
-                          const Icon(Icons.info_outline, size: 16, color: AppColors.primary),
+                          Icon(Icons.info_outline, size: 16, color: AppColors.primary),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
                               budgetHint,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 11,
                                 color: AppColors.onSurfaceVariant,
                               ),
@@ -705,7 +950,18 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                     const SizedBox(height: 6),
                     Row(
                       children: [
-                        _buildKeypadButton('.000', isAccent: true, onTap: () => _onKeyPress('000')),
+                        if (_currencyInfo.decimalDigits > 0)
+                          _buildKeypadButton(
+                            '.',
+                            isAccent: true,
+                            onTap: () => _onKeyPress('.'),
+                          )
+                        else
+                          _buildKeypadButton(
+                            '.000',
+                            isAccent: true,
+                            onTap: () => _onKeyPress('000'),
+                          ),
                         const SizedBox(width: 6),
                         _buildKeypadButton('0', onTap: () => _onKeyPress('0')),
                         const SizedBox(width: 6),
@@ -776,7 +1032,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
             height: 44,
             alignment: Alignment.center,
             child: isBackspace
-                ? const Icon(Icons.backspace_outlined, size: 19, color: AppColors.secondary)
+                ? Icon(Icons.backspace_outlined, size: 19, color: AppColors.secondary)
                 : Text(
                     label,
                     style: TextStyle(

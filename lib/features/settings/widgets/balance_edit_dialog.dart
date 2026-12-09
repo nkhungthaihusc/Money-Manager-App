@@ -1,27 +1,32 @@
 import 'package:flutter/material.dart';
+import 'package:money_manager_app/features/currencies/data/default_currencies.dart';
 import 'package:money_manager_app/shared/formatting/currency_formatter.dart';
 import 'package:money_manager_app/shared/theme/app_colors.dart';
 import 'package:money_manager_app/shared/widgets/top_notice.dart';
 
 class BalanceEditDialog extends StatefulWidget {
   final int currentBalance;
+  final String currencyCode;
   final Future<void> Function(int) onSave;
 
   const BalanceEditDialog({
     super.key,
     required this.currentBalance,
+    this.currencyCode = 'VND',
     required this.onSave,
   });
 
   static Future<void> show(
     BuildContext context, {
     required int currentBalance,
+    String currencyCode = 'VND',
     required Future<void> Function(int) onSave,
   }) {
     return showDialog(
       context: context,
       builder: (ctx) => BalanceEditDialog(
         currentBalance: currentBalance,
+        currencyCode: currencyCode,
         onSave: onSave,
       ),
     );
@@ -40,8 +45,8 @@ class _BalanceEditDialogState extends State<BalanceEditDialog> {
     super.initState();
     _controller = TextEditingController(
       text: widget.currentBalance < 0
-          ? '-${formatVnd(widget.currentBalance)}'
-          : formatVnd(widget.currentBalance),
+          ? '-${formatCurrencyInput(widget.currentBalance.abs(), widget.currencyCode)}'
+          : formatCurrencyInput(widget.currentBalance, widget.currencyCode),
     );
   }
 
@@ -53,8 +58,11 @@ class _BalanceEditDialogState extends State<BalanceEditDialog> {
 
   Future<void> _save() async {
     if (_isSaving) return;
-    final clean = _controller.text.replaceAll('.', '').replaceAll(' ', '').trim();
-    final amount = int.tryParse(clean);
+    final amount = parseCurrencyMinorUnits(
+      _controller.text,
+      widget.currencyCode,
+      allowNegative: true,
+    );
     if (amount == null) {
       TopNoticeHost.show(context, 'Vui lòng nhập số dư hợp lệ.', isError: true);
       return;
@@ -84,7 +92,7 @@ class _BalanceEditDialogState extends State<BalanceEditDialog> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Row(
+                Row(
                   children: [
                     Icon(Icons.savings, color: AppColors.primary, size: 24),
                     SizedBox(width: 8),
@@ -107,8 +115,8 @@ class _BalanceEditDialogState extends State<BalanceEditDialog> {
               ],
             ),
             const SizedBox(height: 16),
-            const Text(
-              'Số tiền khả dụng ban đầu (₫)',
+            Text(
+              'Số tiền khả dụng ban đầu (${CurrencyRegistry.byCode(widget.currencyCode).symbol})',
               style: TextStyle(
                 fontSize: 13,
                 color: AppColors.onSurfaceVariant,
@@ -126,25 +134,34 @@ class _BalanceEditDialogState extends State<BalanceEditDialog> {
                   Expanded(
                     child: TextField(
                       controller: _controller,
-                      keyboardType: const TextInputType.numberWithOptions(
+                      keyboardType: TextInputType.numberWithOptions(
                         signed: true,
+                        decimal:
+                            CurrencyRegistry.byCode(widget.currencyCode)
+                                .decimalDigits >
+                            0,
                       ),
-                      inputFormatters: const [
-                        VndThousandsInputFormatter(allowNegative: true),
+                      inputFormatters: [
+                        CurrencyAmountInputFormatter(
+                          decimalDigits:
+                              CurrencyRegistry.byCode(widget.currencyCode)
+                                  .decimalDigits,
+                          allowNegative: true,
+                        ),
                       ],
                       decoration: const InputDecoration(
                         border: InputBorder.none,
                         hintText: 'Nhập số tiền...',
                       ),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w700,
                         color: AppColors.onSurface,
                       ),
                     ),
                   ),
-                  const Text(
-                    '₫',
+                  Text(
+                    CurrencyRegistry.byCode(widget.currencyCode).symbol,
                     style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w700,
@@ -162,12 +179,12 @@ class _BalanceEditDialogState extends State<BalanceEditDialog> {
                     onPressed: () => Navigator.of(context).pop(),
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 12),
-                      side: const BorderSide(color: AppColors.outlineVariant),
+                      side: BorderSide(color: AppColors.outlineVariant),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(10),
                       ),
                     ),
-                    child: const Text(
+                    child: Text(
                       'Hủy',
                       style: TextStyle(color: AppColors.onSurfaceVariant),
                     ),

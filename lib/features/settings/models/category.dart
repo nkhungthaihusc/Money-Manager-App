@@ -36,7 +36,7 @@ class CategoryItem {
     );
   }
 
-  static const List<CategoryItem> defaultExpenseCategories = [
+  static List<CategoryItem> get defaultExpenseCategories => [
     CategoryItem(
       id: 'food',
       name: 'Ăn uống',
@@ -84,7 +84,7 @@ class CategoryItem {
     ),
   ];
 
-  static const List<CategoryItem> defaultIncomeCategories = [
+  static List<CategoryItem> get defaultIncomeCategories => [
     CategoryItem(
       id: 'salary',
       name: 'Lương',
@@ -113,4 +113,21 @@ class CategoryItem {
       isExpense: false,
     ),
   ];
+
+  static IconData iconFor(
+    String categoryName, {
+    required bool isExpense,
+    List<CategoryItem>? categories,
+  }) {
+    final normalized = categoryName.trim().toLowerCase();
+    final source =
+        categories ??
+        (isExpense ? defaultExpenseCategories : defaultIncomeCategories);
+    for (final item in source) {
+      if (item.name.trim().toLowerCase() == normalized) {
+        return item.icon;
+      }
+    }
+    return isExpense ? Icons.category : Icons.savings;
+  }
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:money_manager_app/features/settings/models/category.dart';
 import 'package:money_manager_app/features/transactions/models/transaction.dart';
 import 'package:money_manager_app/shared/formatting/currency_formatter.dart';
 import 'package:money_manager_app/shared/theme/app_colors.dart';
@@ -6,49 +7,43 @@ import 'package:money_manager_app/shared/theme/app_colors.dart';
 class TransactionTile extends StatelessWidget {
   final TransactionItem transaction;
   final VoidCallback? onTap;
+  final bool showDate;
+  final IconData? categoryIcon;
+  final String? walletName;
+  final String currencyCode;
+  final int? displayAmount;
+  final String? displayCurrencyCode;
 
   const TransactionTile({
     super.key,
     required this.transaction,
     this.onTap,
+    this.showDate = false,
+    this.categoryIcon,
+    this.walletName,
+    this.currencyCode = 'VND',
+    this.displayAmount,
+    this.displayCurrencyCode,
   });
-
-  IconData _getCategoryIcon(String category) {
-    switch (category.toLowerCase()) {
-      case 'ăn uống':
-        return Icons.shopping_basket;
-      case 'đi lại':
-        return Icons.directions_bus;
-      case 'mua sắm':
-        return Icons.shopping_bag;
-      case 'hóa đơn':
-        return Icons.bolt;
-      case 'nhà cửa':
-        return Icons.home;
-      case 'thu nhập thêm':
-        return Icons.account_balance_wallet;
-      case 'lương':
-        return Icons.payments;
-      case 'tiền thưởng':
-        return Icons.hotel_class;
-      default:
-        return transaction.isExpense ? Icons.local_mall : Icons.account_balance_wallet;
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
     final isExpense = transaction.isExpense;
+    final resolvedIcon =
+        categoryIcon ??
+        CategoryItem.iconFor(transaction.category, isExpense: isExpense);
     final amountColor = isExpense ? AppColors.secondary : AppColors.tertiary;
     final iconBgColor = isExpense
         ? AppColors.secondaryFixed.withValues(alpha: 0.6)
         : AppColors.tertiaryFixed.withValues(alpha: 0.6);
     final iconColor = isExpense ? AppColors.secondary : AppColors.tertiary;
 
-    // Time formatting: e.g. 08:30 or Hôm nay, 08:30
     final hour = transaction.dateTime.hour.toString().padLeft(2, '0');
     final minute = transaction.dateTime.minute.toString().padLeft(2, '0');
     final timeStr = '$hour:$minute';
+    final dateStr =
+        '${transaction.dateTime.day}/${transaction.dateTime.month}/${transaction.dateTime.year}';
+    final dateTimeLabel = showDate ? '$dateStr • $timeStr' : timeStr;
 
     return InkWell(
       onTap: onTap,
@@ -66,7 +61,7 @@ class TransactionTile extends StatelessWidget {
                 shape: BoxShape.circle,
               ),
               child: Icon(
-                _getCategoryIcon(transaction.category),
+                resolvedIcon,
                 color: iconColor,
                 size: 22,
               ),
@@ -77,21 +72,21 @@ class TransactionTile extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
+                    runSpacing: 4,
                     children: [
-                      Flexible(
-                        child: Text(
-                          transaction.title,
-                          style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.onSurface,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                      Text(
+                        transaction.title,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.onSurface,
                         ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                      const SizedBox(width: 8),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(
@@ -113,12 +108,16 @@ class TransactionTile extends StatelessWidget {
                   ),
                   const SizedBox(height: 3),
                   Text(
-                    transaction.paymentMethod.isEmpty
-                        ? timeStr
-                        : '${transaction.paymentMethod} • $timeStr',
+                    [
+                      if (walletName != null && walletName!.isNotEmpty)
+                        walletName!,
+                      if (transaction.paymentMethod.isNotEmpty)
+                        transaction.paymentMethod,
+                      dateTimeLabel,
+                    ].join(' • '),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
                       color: AppColors.onSurfaceVariant,
                     ),
@@ -127,19 +126,35 @@ class TransactionTile extends StatelessWidget {
               ),
             ),
             // Amount & Currency
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  '${transaction.isExpense ? '−' : '+'}${formatVnd(transaction.amount)} ₫',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: amountColor,
-                  ),
-                ),
-
-              ],
+            Builder(
+              builder: (context) {
+                final shownCode = displayCurrencyCode ?? currencyCode;
+                final shownAmount = displayAmount ?? transaction.amount;
+                final showOriginal =
+                    displayCurrencyCode != null &&
+                    displayCurrencyCode != currencyCode;
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      '${transaction.isExpense ? '−' : '+'}${formatCurrencyAmount(shownAmount, shownCode)}',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: amountColor,
+                      ),
+                    ),
+                    if (showOriginal)
+                      Text(
+                        formatCurrencyAmount(transaction.amount, currencyCode),
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          color: AppColors.onSurfaceVariant,
+                        ),
+                      ),
+                  ],
+                );
+              },
             ),
           ],
         ),

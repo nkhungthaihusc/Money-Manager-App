@@ -5,7 +5,45 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:money_manager_app/app/app_state.dart';
 import 'package:money_manager_app/app/data/budget_backup.dart';
+import 'package:money_manager_app/features/settings/data/csv_exporter.dart';
+import 'package:money_manager_app/shared/theme/app_colors.dart';
 import 'package:money_manager_app/shared/widgets/top_notice.dart';
+
+Future<bool> confirmAndClearAllData(
+  BuildContext context,
+  AppState state,
+) async {
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      title: const Text('Xóa toàn bộ dữ liệu?'),
+      content: const Text(
+        'Thao tác này sẽ xóa vĩnh viễn toàn bộ giao dịch, ví tự tạo, chuyển tiền, công nợ, khoản định kỳ, ngân sách, khu vườn và khôi phục cài đặt tiền tệ về mặc định. Bạn nên xuất bản sao lưu JSON trước.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(false),
+          child: const Text('Hủy'),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: AppColors.error,
+            foregroundColor: Colors.white,
+          ),
+          onPressed: () => Navigator.of(ctx).pop(true),
+          child: const Text('Xóa hết'),
+        ),
+      ],
+    ),
+  );
+  if (confirmed != true || !context.mounted) return false;
+  await state.clearAllData();
+  if (context.mounted) {
+    TopNoticeHost.show(context, 'Đã xóa toàn bộ dữ liệu ứng dụng.');
+  }
+  return true;
+}
 
 class BackupScreen extends StatefulWidget {
   const BackupScreen({super.key, required this.state});
@@ -56,6 +94,19 @@ class _BackupScreenState extends State<BackupScreen> {
     );
     if (mounted && (result != null || kIsWeb)) {
       TopNoticeHost.show(context, 'Đã xuất bản sao lưu JSON.');
+    }
+  }
+
+  Future<void> _exportCsv() async {
+    final csv = CsvExporter.export(widget.state);
+    final day = DateTime.now().toIso8601String().split('T').first;
+    final result = await FilePicker.saveFile(
+      fileName: 'so-thu-chi-$day.csv',
+      mimeType: 'text/csv',
+      bytes: utf8.encode(csv),
+    );
+    if (mounted && (result != null || kIsWeb)) {
+      TopNoticeHost.show(context, 'Đã xuất bảng tính CSV.');
     }
   }
 
@@ -110,10 +161,31 @@ class _BackupScreenState extends State<BackupScreen> {
             icon: const Icon(Icons.download_outlined),
             label: const Text('Xuất bản sao JSON'),
           ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: _busy ? null : () => _run(_exportCsv),
+            icon: const Icon(Icons.table_chart_outlined),
+            label: const Text('Xuất bảng tính CSV'),
+          ),
+          const SizedBox(height: 8),
           OutlinedButton.icon(
             onPressed: _busy ? null : () => _run(_restore),
             icon: const Icon(Icons.upload_file_outlined),
             label: const Text('Khôi phục từ JSON'),
+          ),
+          const SizedBox(height: 16),
+          const Divider(),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: _busy
+                ? null
+                : () => _run(() => confirmAndClearAllData(context, widget.state)),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AppColors.error,
+              side: BorderSide(color: AppColors.error.withValues(alpha: 0.45)),
+            ),
+            icon: const Icon(Icons.delete_forever_outlined),
+            label: const Text('Xóa toàn bộ dữ liệu'),
           ),
           if (_busy) const LinearProgressIndicator(),
         ],

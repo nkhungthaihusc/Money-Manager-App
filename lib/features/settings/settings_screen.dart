@@ -1,20 +1,32 @@
 import 'package:flutter/material.dart';
 import 'package:money_manager_app/app/app_state.dart';
+import 'package:money_manager_app/features/currencies/currency_settings_screen.dart';
+import 'package:money_manager_app/features/currencies/data/default_currencies.dart';
+import 'package:money_manager_app/features/notifications/notification_service.dart';
+import 'package:money_manager_app/features/security/app_lock_screen.dart';
+import 'package:money_manager_app/features/security/app_lock_service.dart';
 import 'package:money_manager_app/features/settings/backup_screen.dart';
 import 'package:money_manager_app/features/settings/category_budgets_screen.dart';
+import 'package:money_manager_app/features/settings/log_viewer_screen.dart';
 import 'package:money_manager_app/features/settings/models/category.dart';
 import 'package:money_manager_app/features/settings/user_guide_screen.dart';
 import 'package:money_manager_app/features/settings/widgets/balance_edit_dialog.dart';
 import 'package:money_manager_app/shared/formatting/currency_formatter.dart';
 import 'package:money_manager_app/shared/theme/app_colors.dart';
+import 'package:money_manager_app/shared/theme/app_theme.dart';
+import 'package:money_manager_app/shared/theme/theme_transition_host.dart';
 import 'package:money_manager_app/shared/widgets/top_notice.dart';
 
 class SettingsScreen extends StatefulWidget {
   final AppState state;
+  final AppLockService? lockService;
+  final NotificationService? notificationService;
 
   const SettingsScreen({
     super.key,
     required this.state,
+    this.lockService,
+    this.notificationService,
   });
 
   @override
@@ -36,14 +48,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final totalCategories = state.expenseCategories.length + state.incomeCategories.length;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
       appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
+        leading: const BackButton(),
         title: const Text('Cài đặt'),
-        actions: const [
+        actions: [
           Padding(
             padding: EdgeInsets.only(right: 16),
             child: CircleAvatar(
@@ -72,12 +80,40 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     )),
                   ),
                   ListTile(
+                    leading: const Icon(Icons.currency_exchange),
+                    title: const Text('Tiền tệ & Tỷ giá'),
+                    subtitle: Text('Đồng tiền chính: ${state.baseCurrencyCode}'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                      builder: (context) => CurrencySettingsScreen(state: state),
+                    )),
+                  ),
+                  ListTile(
                     leading: const Icon(Icons.backup_outlined),
                     title: const Text('Sao lưu và khôi phục'),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
                       builder: (context) => BackupScreen(state: state),
                     )),
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.article_outlined),
+                    title: const Text('Nhật ký ứng dụng (Logs)'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                      builder: (context) => const LogViewerScreen(),
+                    )),
+                  ),
+                  ListTile(
+                    leading: Icon(Icons.delete_forever_outlined, color: AppColors.error),
+                    title: Text(
+                      'Xóa toàn bộ dữ liệu',
+                      style: TextStyle(
+                        color: AppColors.error,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    onTap: () => confirmAndClearAllData(context, state),
                   ),
                 ],
               ),
@@ -87,7 +123,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               margin: EdgeInsets.zero,
               clipBehavior: Clip.antiAlias,
               child: ListTile(
-                leading: const Icon(Icons.help_outline, color: AppColors.primary),
+                leading: Icon(Icons.help_outline, color: AppColors.primary),
                 title: const Text('Hướng dẫn sử dụng'),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.of(context).push(
@@ -99,10 +135,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             const SizedBox(height: 16),
             // Section 1: Initial Balance
-            const Padding(
+            Padding(
               padding: EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 4,
                 children: [
                   Text(
                     'TÀI CHÍNH KHỞI ĐẦU',
@@ -114,6 +153,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                   ),
                   Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(Icons.verified, size: 14, color: AppColors.primary),
                       SizedBox(width: 4),
@@ -145,11 +185,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ],
               ),
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
+                    runSpacing: 8,
                     children: [
                       Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
                           Container(
                             width: 44,
@@ -158,40 +203,67 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               color: AppColors.surfaceContainerHigh,
                               borderRadius: BorderRadius.circular(12),
                             ),
-                            child: const Icon(Icons.savings, color: AppColors.primary, size: 24),
+                            child: Icon(Icons.savings, color: AppColors.primary, size: 24),
                           ),
                           const SizedBox(width: 12),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text(
-                                'Số dư ban đầu',
-                                style: TextStyle(fontSize: 11, color: AppColors.onSurfaceVariant),
-                              ),
-                              Row(
-                                crossAxisAlignment: CrossAxisAlignment.baseline,
-                                textBaseline: TextBaseline.alphabetic,
-                                children: [
+                          Flexible(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  state.wallets.length > 1
+                                      ? 'Số dư ban đầu (${state.defaultWallet.name})'
+                                      : 'Số dư ban đầu',
+                                  style: TextStyle(fontSize: 11, color: AppColors.onSurfaceVariant),
+                                ),
+                                Wrap(
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  spacing: 3,
+                                  children: [
+                                    Text(
+                                      formatCurrencyAmount(
+                                        state.defaultWallet.currencyCode ==
+                                                state.baseCurrencyCode
+                                            ? state.defaultWallet.initialBalance
+                                            : state.convertToBase(
+                                                state.defaultWallet
+                                                    .initialBalance,
+                                                state.defaultWallet
+                                                    .currencyCode,
+                                              ),
+                                        state.baseCurrencyCode,
+                                        signed: true,
+                                        includeSymbol: false,
+                                      ),
+                                      style: TextStyle(
+                                        fontSize: 22,
+                                        fontWeight: FontWeight.w800,
+                                        color: AppColors.onSurface,
+                                      ),
+                                    ),
+                                    Text(
+                                      CurrencyRegistry.byCode(
+                                        state.baseCurrencyCode,
+                                      ).symbol,
+                                      style: TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.primary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                if (state.defaultWallet.currencyCode !=
+                                    state.baseCurrencyCode)
                                   Text(
-                                    formatSignedVnd(state.initialBalance),
-                                    style: const TextStyle(
-                                      fontSize: 22,
-                                      fontWeight: FontWeight.w800,
-                                      color: AppColors.onSurface,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 3),
-                                  const Text(
-                                    '₫',
+                                    'Gốc ví: ${formatCurrencyAmount(state.defaultWallet.initialBalance, state.defaultWallet.currencyCode, signed: true)}',
                                     style: TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w700,
-                                      color: AppColors.primary,
+                                      fontSize: 11,
+                                      color: AppColors.onSurfaceVariant,
                                     ),
                                   ),
-                                ],
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ],
                       ),
@@ -199,7 +271,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         onPressed: () {
                           BalanceEditDialog.show(
                             context,
-                            currentBalance: state.initialBalance,
+                            currentBalance: state.defaultWallet.initialBalance,
+                            currencyCode: state.defaultWallet.currencyCode,
                             onSave: (newBal) => state.updateInitialBalance(newBal),
                           );
                         },
@@ -207,7 +280,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         label: const Text('Sửa'),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: AppColors.primary,
-                          side: const BorderSide(color: AppColors.surfaceContainerHigh),
+                          side: BorderSide(color: AppColors.surfaceContainerHigh),
                           backgroundColor: AppColors.surfaceContainer,
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                           visualDensity: VisualDensity.compact,
@@ -229,16 +302,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Row(
+                        Row(
                           children: [
                             Icon(Icons.calculate, size: 15, color: AppColors.primary),
                             SizedBox(width: 6),
-                            Text(
-                              'Công thức kết chuyển số dư',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.primary,
+                            Expanded(
+                              child: Text(
+                                'Công thức kết chuyển số dư',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.primary,
+                                ),
                               ),
                             ),
                           ],
@@ -246,7 +321,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         const SizedBox(height: 4),
                         RichText(
                           text: TextSpan(
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11,
                               height: 1.4,
                               color: AppColors.onSurfaceVariant,
@@ -254,23 +329,37 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             children: [
                               const TextSpan(text: 'Tổng số dư hiện tại = '),
                               TextSpan(
-                                text: '${formatSignedVnd(state.initialBalance)} ₫',
-                                style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.onSurface),
+                                text: formatCurrencyAmount(
+                                  state.initialBalance,
+                                  state.baseCurrencyCode,
+                                  signed: true,
+                                ),
+                                style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.onSurface),
                               ),
                               const TextSpan(text: ' (gốc) + '),
                               TextSpan(
-                                text: '${formatVnd(state.totalIncome)} ₫',
-                                style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.tertiary),
+                                text: formatCurrencyAmount(
+                                  state.totalIncome,
+                                  state.baseCurrencyCode,
+                                ),
+                                style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.tertiary),
                               ),
                               const TextSpan(text: ' (thu) − '),
                               TextSpan(
-                                text: '${formatVnd(state.totalExpense)} ₫',
-                                style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.secondary),
+                                text: formatCurrencyAmount(
+                                  state.totalExpense,
+                                  state.baseCurrencyCode,
+                                ),
+                                style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.secondary),
                               ),
                               const TextSpan(text: ' (chi) = '),
                               TextSpan(
-                                text: '${formatSignedVnd(state.currentBalance)} ₫',
-                                style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.primary),
+                                text: formatCurrencyAmount(
+                                  state.currentBalance,
+                                  state.baseCurrencyCode,
+                                  signed: true,
+                                ),
+                                style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.primary),
                               ),
                               const TextSpan(text: '.'),
                             ],
@@ -282,13 +371,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ],
               ),
             ),
+            const SizedBox(height: 16),
+            _buildAppearanceCard(state),
+            if (widget.lockService != null) ...[
+              const SizedBox(height: 16),
+              _buildSecurityCard(context, widget.lockService!),
+            ],
+            const SizedBox(height: 16),
+            _buildRemindersCard(context, state),
             const SizedBox(height: 20),
 
             // Section 2: Category Management
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 4,
               children: [
-                const Column(
+                Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
@@ -313,7 +413,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                   child: Text(
                     '$totalCategories danh mục',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.w600,
                       color: AppColors.onPrimaryFixed,
@@ -360,12 +460,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               color: _isExpenseTab ? AppColors.secondary : AppColors.onSurfaceVariant,
                             ),
                             const SizedBox(width: 6),
-                            Text(
-                              'Danh mục Chi (${state.expenseCategories.length})',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: _isExpenseTab ? AppColors.secondary : AppColors.onSurfaceVariant,
+                            Flexible(
+                              child: Text(
+                                'Danh mục Chi (${state.expenseCategories.length})',
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: _isExpenseTab ? AppColors.secondary : AppColors.onSurfaceVariant,
+                                ),
                               ),
                             ),
                           ],
@@ -400,12 +503,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               color: !_isExpenseTab ? AppColors.tertiary : AppColors.onSurfaceVariant,
                             ),
                             const SizedBox(width: 6),
-                            Text(
-                              'Danh mục Thu (${state.incomeCategories.length})',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: !_isExpenseTab ? AppColors.tertiary : AppColors.onSurfaceVariant,
+                            Flexible(
+                              child: Text(
+                                'Danh mục Thu (${state.incomeCategories.length})',
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: !_isExpenseTab ? AppColors.tertiary : AppColors.onSurfaceVariant,
+                                ),
                               ),
                             ),
                           ],
@@ -457,7 +563,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           children: [
                             Text(
                               cat.name,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w600,
                                 color: AppColors.onSurface,
@@ -465,7 +571,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             ),
                             Text(
                               cat.subtitle,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 11,
                                 color: AppColors.onSurfaceVariant,
                               ),
@@ -476,7 +582,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       IconButton(
                         onPressed: () => _showCategoryOptions(context, cat),
                         tooltip: 'Tùy chỉnh danh mục ${cat.name}',
-                        icon: const Icon(Icons.more_vert, size: 18, color: AppColors.outline),
+                        icon: Icon(Icons.more_vert, size: 18, color: AppColors.outline),
                         visualDensity: VisualDensity.compact,
                       ),
                     ],
@@ -513,7 +619,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 color: AppColors.surfaceContainerLow,
                 borderRadius: BorderRadius.circular(16),
               ),
-              child: const Column(
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
@@ -524,12 +630,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         child: Icon(Icons.lock, size: 14, color: AppColors.primary),
                       ),
                       SizedBox(width: 8),
-                      Text(
-                        'Bảo mật thiết bị & Lưu trữ',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.onSurface,
+                      Expanded(
+                        child: Text(
+                          'Bảo mật thiết bị & Lưu trữ',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.onSurface,
+                          ),
                         ),
                       ),
                     ],
@@ -544,28 +652,34 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                   ),
                   SizedBox(height: 8),
-                  Row(
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(Icons.offline_pin, size: 14, color: AppColors.primary),
                           SizedBox(width: 4),
-                          Text(
-                            'Hoạt động ngoại tuyến 100%',
-                            style: TextStyle(fontSize: 11, color: AppColors.primary),
+                          Flexible(
+                            child: Text(
+                              'Hoạt động ngoại tuyến 100%',
+                              style: TextStyle(fontSize: 11, color: AppColors.primary),
+                            ),
                           ),
                         ],
                       ),
-                      SizedBox(width: 8),
-                      Text('•', style: TextStyle(color: AppColors.outlineVariant)),
-                      SizedBox(width: 8),
                       Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(Icons.storage, size: 14, color: AppColors.onSurfaceVariant),
                           SizedBox(width: 4),
-                          Text(
-                            'Lưu trên thiết bị',
-                            style: TextStyle(fontSize: 11, color: AppColors.onSurfaceVariant),
+                          Flexible(
+                            child: Text(
+                              'Lưu trên thiết bị',
+                              style: TextStyle(fontSize: 11, color: AppColors.onSurfaceVariant),
+                            ),
                           ),
                         ],
                       ),
@@ -611,8 +725,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 onTap: () => Navigator.of(ctx).pop('rename'),
               ),
               ListTile(
-                leading: const Icon(Icons.delete_outline, color: AppColors.error),
-                title: const Text(
+                leading: Icon(Icons.delete_outline, color: AppColors.error),
+                title: Text(
                   'Xóa danh mục',
                   style: TextStyle(color: AppColors.error),
                 ),
@@ -728,6 +842,452 @@ class _SettingsScreenState extends State<SettingsScreen> {
         );
       }
     }
+  }
+
+  Widget _buildAppearanceCard(AppState state) {
+    final prefs = state.preferences;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.palette_outlined, size: 18, color: AppColors.primary),
+              SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  'Giao diện, Lịch & Hiển thị',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.onSurface,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'Màu chủ đề',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: AppColors.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              for (final palette in AppTheme.palettes)
+                ChoiceChip(
+                  avatar: CircleAvatar(
+                    radius: 7,
+                    backgroundColor: palette.primary,
+                  ),
+                  label: Text(palette.label),
+                  selected: prefs.themePaletteId == palette.id,
+                  onSelected: (_) => ThemeTransitionHost.run(
+                    context,
+                    () => state.updatePreferences(
+                      prefs.copyWith(themePaletteId: palette.id),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'Cỡ chữ',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: AppColors.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              for (final option in const [
+                (scale: 0.9, label: 'Nhỏ'),
+                (scale: 1.0, label: 'Chuẩn'),
+                (scale: 1.15, label: 'Lớn'),
+              ])
+                ChoiceChip(
+                  label: Text(option.label),
+                  selected: (prefs.textScale - option.scale).abs() < 0.01,
+                  onSelected: (_) => state.updatePreferences(
+                    prefs.copyWith(textScale: option.scale),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'Ngày bắt đầu tuần (Lịch tháng)',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: AppColors.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              ChoiceChip(
+                label: const Text('Thứ 2'),
+                selected: prefs.weekStartDay == DateTime.monday,
+                onSelected: (_) => state.updatePreferences(
+                  prefs.copyWith(weekStartDay: DateTime.monday),
+                ),
+              ),
+              ChoiceChip(
+                label: const Text('Chủ nhật'),
+                selected: prefs.weekStartDay == DateTime.sunday,
+                onSelected: (_) => state.updatePreferences(
+                  prefs.copyWith(weekStartDay: DateTime.sunday),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Material(
+            color: Colors.transparent,
+            child: Column(
+              children: [
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(
+                    'Chế độ tối',
+                    style: TextStyle(fontSize: 13, color: AppColors.onSurface),
+                  ),
+                  value: prefs.darkMode,
+                  onChanged: (value) => ThemeTransitionHost.run(
+                    context,
+                    () => state.updatePreferences(
+                      prefs.copyWith(darkMode: value),
+                    ),
+                  ),
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(
+                    'Ẩn số dư ngoài Tổng quan',
+                    style: TextStyle(fontSize: 13, color: AppColors.onSurface),
+                  ),
+                  value: prefs.hideTotalBalance,
+                  onChanged: (value) => state.updatePreferences(
+                    prefs.copyWith(hideTotalBalance: value),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSecurityCard(BuildContext context, AppLockService lockService) {
+    return ListenableBuilder(
+      listenable: lockService,
+      builder: (context, _) {
+        final pinEnabled = lockService.isPinEnabled;
+        final bioEnabled = lockService.isBiometricEnabled;
+        return Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: AppColors.surfaceContainerLowest,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.lock_outline, size: 18, color: AppColors.primary),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      'Bảo mật & Khóa ứng dụng',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.onSurface,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Material(
+                color: Colors.transparent,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
+                        'Khóa bằng mã PIN',
+                        style: TextStyle(fontSize: 13, color: AppColors.onSurface),
+                      ),
+                      subtitle: Text(
+                        pinEnabled
+                            ? 'Đang bật PIN ${lockService.pinLength} số'
+                            : 'Yêu cầu mã PIN khi mở ứng dụng',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: AppColors.onSurfaceVariant,
+                        ),
+                      ),
+                      value: pinEnabled,
+                      onChanged: (value) async {
+                        if (value) {
+                          final ok = await AppLockScreen.showSetupDialog(
+                            context,
+                            lockService: lockService,
+                          );
+                          if (ok && context.mounted) {
+                            TopNoticeHost.show(context, 'Đã bật khóa bằng mã PIN.');
+                          }
+                        } else {
+                          final ok = await AppLockScreen.showVerifyToDisable(
+                            context,
+                            lockService: lockService,
+                          );
+                          if (ok && context.mounted) {
+                            TopNoticeHost.show(context, 'Đã tắt khóa mã PIN.');
+                          }
+                        }
+                      },
+                    ),
+                    if (pinEnabled) ...[
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: OutlinedButton.icon(
+                          onPressed: () async {
+                            final ok = await AppLockScreen.showSetupDialog(
+                              context,
+                              lockService: lockService,
+                            );
+                            if (ok && context.mounted) {
+                              TopNoticeHost.show(context, 'Đã cập nhật mã PIN mới.');
+                            }
+                          },
+                          icon: const Icon(Icons.password, size: 16),
+                          label: const Text('Đổi mã PIN'),
+                        ),
+                      ),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(
+                          'Mở khóa sinh trắc học',
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: AppColors.onSurface,
+                          ),
+                        ),
+                        subtitle: Text(
+                          'Vân tay hoặc nhận diện khuôn mặt',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: AppColors.onSurfaceVariant,
+                          ),
+                        ),
+                        value: bioEnabled,
+                        onChanged: (value) async {
+                          if (!value) {
+                            await lockService.setBiometricEnabled(false);
+                            return;
+                          }
+                          final available = await lockService.canUseBiometrics();
+                          if (!available) {
+                            if (context.mounted) {
+                              TopNoticeHost.show(
+                                context,
+                                'Thiết bị chưa bật sinh trắc học.',
+                                isError: true,
+                              );
+                            }
+                            return;
+                          }
+                          await lockService.setBiometricEnabled(true);
+                          if (context.mounted) {
+                            TopNoticeHost.show(
+                              context,
+                              'Đã bật mở khóa sinh trắc học.',
+                            );
+                          }
+                        },
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildRemindersCard(BuildContext context, AppState state) {
+    final prefs = state.preferences;
+    final dueCount = state.dueRecurringItems().length;
+    final timeStr =
+        '${prefs.reminderHour.toString().padLeft(2, '0')}:${prefs.reminderMinute.toString().padLeft(2, '0')}';
+
+    Future<void> ensureNotifyPermissionIfTurningOn(bool enabling) async {
+      if (!enabling || widget.notificationService == null) return;
+      await widget.notificationService!.requestPermission();
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.notifications_active_outlined,
+                size: 18,
+                color: AppColors.primary,
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  'Nhắc nhở & Thanh thông báo',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.onSurface,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Material(
+            color: Colors.transparent,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(
+                    'Nhắc ghi chép hàng ngày',
+                    style: TextStyle(fontSize: 13, color: AppColors.onSurface),
+                  ),
+                  subtitle: Text(
+                    prefs.dailyReminderEnabled
+                        ? 'Nhắc lúc $timeStr mỗi ngày'
+                        : 'Chưa bật nhắc hàng ngày',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: AppColors.onSurfaceVariant,
+                    ),
+                  ),
+                  value: prefs.dailyReminderEnabled,
+                  onChanged: (value) async {
+                    await ensureNotifyPermissionIfTurningOn(value);
+                    await state.updatePreferences(
+                      prefs.copyWith(dailyReminderEnabled: value),
+                    );
+                    await widget.notificationService?.syncWithState(state);
+                  },
+                ),
+                if (prefs.dailyReminderEnabled)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: OutlinedButton.icon(
+                      onPressed: () async {
+                        final picked = await showTimePicker(
+                          context: context,
+                          initialTime: TimeOfDay(
+                            hour: prefs.reminderHour,
+                            minute: prefs.reminderMinute,
+                          ),
+                        );
+                        if (picked == null) return;
+                        await state.updatePreferences(
+                          prefs.copyWith(
+                            reminderHour: picked.hour,
+                            reminderMinute: picked.minute,
+                          ),
+                        );
+                        await widget.notificationService?.syncWithState(state);
+                      },
+                      icon: const Icon(Icons.schedule, size: 16),
+                      label: Text('Giờ nhắc: $timeStr'),
+                    ),
+                  ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(
+                    'Nhắc khoản định kỳ đến hạn',
+                    style: TextStyle(fontSize: 13, color: AppColors.onSurface),
+                  ),
+                  subtitle: Text(
+                    dueCount > 0
+                        ? 'Hiện có $dueCount khoản đến hạn'
+                        : 'Thông báo lúc 09:00 khi có khoản đến hạn',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: AppColors.onSurfaceVariant,
+                    ),
+                  ),
+                  value: prefs.recurringReminderEnabled,
+                  onChanged: (value) async {
+                    await ensureNotifyPermissionIfTurningOn(value);
+                    await state.updatePreferences(
+                      prefs.copyWith(recurringReminderEnabled: value),
+                    );
+                    await widget.notificationService?.syncWithState(state);
+                  },
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(
+                    'Ghim lối tắt trên thanh thông báo',
+                    style: TextStyle(fontSize: 13, color: AppColors.onSurface),
+                  ),
+                  subtitle: Text(
+                    'Hiện nút + Chi tiêu / + Thu nhập nhanh trên thanh thông báo',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: AppColors.onSurfaceVariant,
+                    ),
+                  ),
+                  value: prefs.persistentShortcutEnabled,
+                  onChanged: (value) async {
+                    await ensureNotifyPermissionIfTurningOn(value);
+                    await state.updatePreferences(
+                      prefs.copyWith(persistentShortcutEnabled: value),
+                    );
+                    await widget.notificationService?.syncWithState(state);
+                  },
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _showAddCategoryDialog(BuildContext context) async {
