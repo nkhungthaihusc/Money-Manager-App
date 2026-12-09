@@ -51,24 +51,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
       appBar: AppBar(
         leading: const BackButton(),
         title: const Text('Cài đặt'),
-        actions: [
-          Padding(
-            padding: EdgeInsets.only(right: 16),
-            child: CircleAvatar(
-              radius: 16,
-              backgroundColor: AppColors.primary,
-              child: Icon(Icons.person, color: Colors.white, size: 18),
-            ),
-          ),
-        ],
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            _buildSectionLabel('QUẢN LÝ & DỮ LIỆU'),
+            const SizedBox(height: 6),
             Card(
               margin: EdgeInsets.zero,
+              clipBehavior: Clip.antiAlias,
               child: Column(
                 children: [
                   ListTile(
@@ -79,6 +72,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       builder: (context) => CategoryBudgetsScreen(state: state),
                     )),
                   ),
+                  _tileDivider(),
                   ListTile(
                     leading: const Icon(Icons.currency_exchange),
                     title: const Text('Tiền tệ & Tỷ giá'),
@@ -88,6 +82,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       builder: (context) => CurrencySettingsScreen(state: state),
                     )),
                   ),
+                  _tileDivider(),
                   ListTile(
                     leading: const Icon(Icons.backup_outlined),
                     title: const Text('Sao lưu và khôi phục'),
@@ -96,6 +91,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       builder: (context) => BackupScreen(state: state),
                     )),
                   ),
+                  _tileDivider(),
                   ListTile(
                     leading: const Icon(Icons.article_outlined),
                     title: const Text('Nhật ký ứng dụng (Logs)'),
@@ -104,6 +100,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       builder: (context) => const LogViewerScreen(),
                     )),
                   ),
+                  _tileDivider(),
+                  ListTile(
+                    leading: const Icon(Icons.help_outline),
+                    title: const Text('Hướng dẫn sử dụng'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (context) => const UserGuideScreen(),
+                      ),
+                    ),
+                  ),
+                  _tileDivider(),
                   ListTile(
                     leading: Icon(Icons.delete_forever_outlined, color: AppColors.error),
                     title: Text(
@@ -118,25 +126,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: 16),
-            Card(
-              margin: EdgeInsets.zero,
-              clipBehavior: Clip.antiAlias,
-              child: ListTile(
-                leading: Icon(Icons.help_outline, color: AppColors.primary),
-                title: const Text('Hướng dẫn sử dụng'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (context) => const UserGuideScreen(),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 20),
             // Section 1: Initial Balance
             Padding(
-              padding: EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
               child: Wrap(
                 alignment: WrapAlignment.spaceBetween,
                 crossAxisAlignment: WrapCrossAlignment.center,
@@ -156,7 +149,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(Icons.verified, size: 14, color: AppColors.primary),
-                      SizedBox(width: 4),
+                      const SizedBox(width: 4),
                       Text(
                         'Đã kích hoạt',
                         style: TextStyle(
@@ -170,21 +163,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: 4),
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: AppColors.surfaceContainerLowest,
-                borderRadius: BorderRadius.circular(16),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.02),
-                    blurRadius: 10,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
-              child: Column(
+            const SizedBox(height: 6),
+            Card(
+              margin: EdgeInsets.zero,
+              clipBehavior: Clip.antiAlias,
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Wrap(
@@ -282,8 +267,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           foregroundColor: AppColors.primary,
                           side: BorderSide(color: AppColors.surfaceContainerHigh),
                           backgroundColor: AppColors.surfaceContainer,
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                          visualDensity: VisualDensity.compact,
+                          minimumSize: const Size(64, 48),
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(20),
                           ),
@@ -369,17 +354,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                   ),
                 ],
+                ),
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 20),
+            _buildSectionLabel('GIAO DIỆN & TIỆN ÍCH'),
+            const SizedBox(height: 6),
             _buildAppearanceCard(state),
             if (widget.lockService != null) ...[
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
               _buildSecurityCard(context, widget.lockService!),
             ],
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
             _buildRemindersCard(context, state),
-            const SizedBox(height: 20),
+            const SizedBox(height: 24),
 
             // Section 2: Category Management
             Wrap(
@@ -582,8 +570,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       IconButton(
                         onPressed: () => _showCategoryOptions(context, cat),
                         tooltip: 'Tùy chỉnh danh mục ${cat.name}',
-                        icon: Icon(Icons.more_vert, size: 18, color: AppColors.outline),
-                        visualDensity: VisualDensity.compact,
+                        icon: Icon(Icons.more_vert, size: 20, color: AppColors.outline),
                       ),
                     ],
                   ),
@@ -844,17 +831,39 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
+  Widget _buildSectionLabel(String text) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+          letterSpacing: 1.0,
+          color: AppColors.onSurfaceVariant,
+        ),
+      ),
+    );
+  }
+
+  Widget _tileDivider() {
+    return Divider(
+      height: 1,
+      indent: 52,
+      color: AppColors.surfaceContainerLow,
+    );
+  }
+
   Widget _buildAppearanceCard(AppState state) {
     final prefs = state.preferences;
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+    return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
           Row(
             children: [
               Icon(Icons.palette_outlined, size: 18, color: AppColors.primary),
@@ -887,9 +896,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
             children: [
               for (final palette in AppTheme.palettes)
                 ChoiceChip(
-                  avatar: CircleAvatar(
-                    radius: 7,
-                    backgroundColor: palette.primary,
+                  avatar: Container(
+                    width: 14,
+                    height: 14,
+                    decoration: BoxDecoration(
+                      color: palette.primary,
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: AppColors.outlineVariant,
+                        width: 1.2,
+                      ),
+                    ),
                   ),
                   label: Text(palette.label),
                   selected: prefs.themePaletteId == palette.id,
@@ -994,6 +1011,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
         ],
+        ),
       ),
     );
   }
@@ -1004,13 +1022,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
       builder: (context, _) {
         final pinEnabled = lockService.isPinEnabled;
         final bioEnabled = lockService.isBiometricEnabled;
-        return Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: AppColors.surfaceContainerLowest,
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: Column(
+        return Card(
+          margin: EdgeInsets.zero,
+          clipBehavior: Clip.antiAlias,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Row(
@@ -1135,6 +1152,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
             ],
+            ),
           ),
         );
       },
@@ -1152,13 +1170,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
       await widget.notificationService!.requestPermission();
     }
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
+    return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
@@ -1286,6 +1303,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
         ],
+        ),
       ),
     );
   }

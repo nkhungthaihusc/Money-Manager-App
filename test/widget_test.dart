@@ -28,6 +28,7 @@ import 'package:money_manager_app/features/wallets/models/wallet.dart';
 import 'package:money_manager_app/main.dart';
 import 'package:money_manager_app/shared/formatting/currency_formatter.dart';
 import 'package:money_manager_app/shared/theme/app_colors.dart';
+import 'package:money_manager_app/shared/theme/app_theme.dart';
 import 'package:money_manager_app/shared/widgets/day_selector.dart';
 
 void main() {
@@ -1691,6 +1692,95 @@ void main() {
       expect(screen.initialIsExpense, isFalse);
       expect(find.text('Lương'), findsOneWidget);
       expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'UI audit fixes: WCAG contrast across dark palettes, 48dp targets, TopNotice dark surface, and adaptive NavigationRail',
+    (tester) async {
+      // 1. Contrast check >= 4.5:1 across all palettes in Light and Dark Mode
+      double contrast(Color a, Color b) {
+        final la = a.computeLuminance();
+        final lb = b.computeLuminance();
+        final hi = la > lb ? la : lb;
+        final lo = la > lb ? lb : la;
+        return (hi + 0.05) / (lo + 0.05);
+      }
+
+      for (final palette in AppTheme.palettes) {
+        for (final dark in [false, true]) {
+          final theme = AppTheme.buildTheme(
+            paletteId: palette.id,
+            darkMode: dark,
+          );
+          final ratio = contrast(
+            theme.colorScheme.onPrimary,
+            theme.colorScheme.primary,
+          );
+          expect(
+            ratio,
+            greaterThanOrEqualTo(4.5),
+            reason: 'Palette ${palette.id} dark=$dark primary contrast $ratio',
+          );
+          expect(theme.textTheme.bodyMedium?.fontFamily, 'Be Vietnam Pro');
+        }
+      }
+
+      // 2. Adaptive navigation switches between NavigationBar (<600) and NavigationRail (>=600)
+      final state = AppState();
+      await tester.binding.setSurfaceSize(const Size(360, 720));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(MoneyManagerApp(state: state));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.byType(NavigationRail), findsNothing);
+      expect(find.byIcon(Icons.person), findsNothing);
+      expect(find.text('Ghi nhanh chi tiêu'), findsNothing);
+
+      // Balance toggle button meets 48x48 minimum touch target
+      final hideBtn = find.byTooltip('Ẩn số dư');
+      final hideSize = tester.getSize(hideBtn);
+      expect(hideSize.width, greaterThanOrEqualTo(48));
+      expect(hideSize.height, greaterThanOrEqualTo(48));
+
+      // Giao dịch gần đây appears above Ngân sách tháng
+      final recentY = tester.getTopLeft(find.text('Giao dịch gần đây')).dy;
+      final now = DateTime.now();
+      final budgetY =
+          tester.getTopLeft(find.text('Ngân sách tháng ${now.month}')).dy;
+      expect(recentY, lessThan(budgetY));
+
+      // 3. Resize to tablet breakpoint -> NavigationRail active
+      await tester.binding.setSurfaceSize(const Size(720, 720));
+      await tester.pumpAndSettle();
+      expect(find.byType(NavigationRail), findsOneWidget);
+      expect(find.byType(NavigationBar), findsNothing);
+
+      // 4. AddTransactionScreen keypad >= 48dp & TopNotice uses dark surface in Dark Mode
+      await state.updatePreferences(state.preferences.copyWith(darkMode: true));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Ghi thu chi'));
+      await tester.pumpAndSettle();
+
+      final keypadKey = find.ancestor(
+        of: find.text('.000'),
+        matching: find.byType(InkWell),
+      );
+      expect(tester.getSize(keypadKey).height, greaterThanOrEqualTo(48));
+
+      final saveBtn = find.text('Lưu giao dịch');
+      await tester.ensureVisible(saveBtn);
+      await tester.tap(saveBtn);
+      await tester.pump();
+      final noticeText = find.text('Vui lòng nhập số tiền lớn hơn 0');
+      final noticeMaterial = tester
+          .widget<Material>(
+            find.ancestor(of: noticeText, matching: find.byType(Material)).first,
+          );
+      expect(noticeMaterial.color, isNot(Colors.white));
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
     },
   );
 }

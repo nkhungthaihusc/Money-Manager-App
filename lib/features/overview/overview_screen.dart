@@ -10,7 +10,6 @@ import 'package:money_manager_app/features/settings/category_budgets_screen.dart
 import 'package:money_manager_app/features/settings/models/category.dart';
 import 'package:money_manager_app/features/settings/models/category_budget.dart';
 import 'package:money_manager_app/features/settings/settings_screen.dart';
-import 'package:money_manager_app/features/transactions/screens/add_transaction_screen.dart';
 import 'package:money_manager_app/features/transactions/widgets/edit_transaction_sheet.dart';
 import 'package:money_manager_app/features/transactions/widgets/transaction_tile.dart';
 import 'package:money_manager_app/features/wallets/widgets/wallet_dialogs.dart';
@@ -117,27 +116,25 @@ class OverviewScreen extends StatelessWidget {
           ],
         ),
         actions: [
-          IconButton(
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (ctx) => SettingsScreen(
-                    state: state,
-                    lockService: lockService,
-                    notificationService: notificationService,
-                  ),
-                ),
-              );
-            },
-            icon: Icon(Icons.settings_outlined, color: AppColors.onSurfaceVariant),
-            tooltip: 'Cài đặt',
-          ),
           Padding(
-            padding: const EdgeInsets.only(right: 16, left: 4),
-            child: CircleAvatar(
-              radius: 16,
-              backgroundColor: AppColors.primary,
-              child: const Icon(Icons.person, color: Colors.white, size: 18),
+            padding: const EdgeInsets.only(right: 8),
+            child: IconButton(
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (ctx) => SettingsScreen(
+                      state: state,
+                      lockService: lockService,
+                      notificationService: notificationService,
+                    ),
+                  ),
+                );
+              },
+              icon: Icon(
+                Icons.settings_outlined,
+                color: AppColors.onSurfaceVariant,
+              ),
+              tooltip: 'Cài đặt',
             ),
           ),
         ],
@@ -238,74 +235,36 @@ class OverviewScreen extends StatelessWidget {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Wrap(
-                        alignment: WrapAlignment.spaceBetween,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: 8,
-                        runSpacing: 6,
+                      Row(
                         children: [
-                          Wrap(
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            spacing: 4,
-                            runSpacing: 2,
-                            children: [
-                              Text(
-                                'SỐ DƯ HIỆN TẠI',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                  letterSpacing: 1.0,
-                                  color: AppColors.onSurfaceVariant,
-                                ),
+                          Flexible(
+                            child: Text(
+                              'SỐ DƯ HIỆN TẠI',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: 1.0,
+                                color: AppColors.onSurfaceVariant,
                               ),
-                              IconButton(
-                                onPressed: () =>
-                                    state.toggleHideTotalBalance(),
-                                icon: Icon(
-                                  state.preferences.hideTotalBalance
-                                      ? Icons.visibility_off_outlined
-                                      : Icons.visibility_outlined,
-                                  size: 17,
-                                  color: AppColors.onSurfaceVariant,
-                                ),
-                                tooltip: state.preferences.hideTotalBalance
-                                    ? 'Hiện số dư'
-                                    : 'Ẩn số dư',
-                                padding: EdgeInsets.zero,
-                                constraints: const BoxConstraints.tightFor(
-                                  width: 24,
-                                  height: 24,
-                                ),
-                                visualDensity: VisualDensity.compact,
-                                style: const ButtonStyle(
-                                  tapTargetSize:
-                                      MaterialTapTargetSize.shrinkWrap,
-                                ),
-                              ),
-                            ],
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                            decoration: BoxDecoration(
-                              color: AppColors.surfaceContainer,
-                              borderRadius: BorderRadius.circular(12),
                             ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(Icons.home, size: 13, color: AppColors.primary),
-                                SizedBox(width: 4),
-                                Flexible(
-                                  child: Text(
-                                    'Sổ chi tiêu gia đình',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w500,
-                                      color: AppColors.primary,
-                                    ),
-                                  ),
-                                ),
-                              ],
+                          ),
+                          const SizedBox(width: 4),
+                          IconButton(
+                            onPressed: () => state.toggleHideTotalBalance(),
+                            icon: Icon(
+                              state.preferences.hideTotalBalance
+                                  ? Icons.visibility_off_outlined
+                                  : Icons.visibility_outlined,
+                              size: 18,
+                              color: AppColors.onSurfaceVariant,
+                            ),
+                            tooltip: state.preferences.hideTotalBalance
+                                ? 'Hiện số dư'
+                                : 'Ẩn số dư',
+                            padding: const EdgeInsets.all(12),
+                            constraints: const BoxConstraints(
+                              minWidth: 48,
+                              minHeight: 48,
                             ),
                           ),
                         ],
@@ -351,7 +310,9 @@ class OverviewScreen extends StatelessWidget {
                             children: [
                               Expanded(
                                 child: Text(
-                                  'Tỷ lệ thu nhập còn lại',
+                                  monthlyIncome <= 0
+                                      ? 'Chưa có thu nhập tháng này'
+                                      : 'Tỷ lệ thu nhập còn lại',
                                   style: TextStyle(
                                     fontSize: 12,
                                     color: AppColors.onSurfaceVariant,
@@ -360,7 +321,7 @@ class OverviewScreen extends StatelessWidget {
                               ),
                               const SizedBox(width: 8),
                               Text(
-                                '$monthlySurplusPct%',
+                                monthlyIncome <= 0 ? '—' : '$monthlySurplusPct%',
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,
@@ -536,141 +497,33 @@ class OverviewScreen extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 16),
 
-            // Quick Action Banner CTA
-            InkWell(
-              onTap: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (ctx) => AddTransactionScreen(state: state),
-                  ),
-                );
-              },
-              borderRadius: BorderRadius.circular(16),
-              child: Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [AppColors.primaryContainer, AppColors.primary],
-                    begin: Alignment.centerLeft,
-                    end: Alignment.centerRight,
-                  ),
-                  borderRadius: BorderRadius.circular(16),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.primaryContainer.withValues(alpha: 0.28),
-                      blurRadius: 14,
-                      offset: const Offset(0, 6),
-                    ),
-                  ],
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.16),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Icon(Icons.edit_note, color: Colors.white, size: 24),
-                    ),
-                    const SizedBox(width: 12),
-                    const Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Ghi nhanh chi tiêu',
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white,
-                            ),
-                          ),
-                          SizedBox(height: 2),
-                          Text(
-                            'Giữ thói quen ghi chép mỗi ngày',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: Colors.white70,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Container(
-                      width: 34,
-                      height: 34,
-                      decoration: const BoxDecoration(
-                        color: Colors.white,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(Icons.add, color: AppColors.primary, size: 22),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 18),
-
-            // Monthly Category Budgets Card
-            _buildBudgetsCard(context, now.month, monthlyBudgets),
-            const SizedBox(height: 12),
-
-            // Debt Summary Card (Công nợ)
-            _buildDebtsCard(context),
-            const SizedBox(height: 12),
-
-            // Recurring Items Card (Khoản định kỳ)
-            _buildRecurringCard(context, now),
-            const SizedBox(height: 12),
-
-            // Lucky Garden Card (Vườn tích xu)
-            _buildGardenCard(context),
-            const SizedBox(height: 18),
-
-            // Recent Transactions Section Header
-            Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 8,
-              runSpacing: 4,
+            // Recent Transactions Section Header (ưu tiên hiển thị ngay dưới Thu/Chi)
+            Row(
               children: [
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.receipt_long, size: 18, color: AppColors.primary),
-                    SizedBox(width: 6),
-                    Flexible(
-                      child: Text(
-                        'Giao dịch gần đây',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.onSurface,
+                Expanded(
+                  child: Row(
+                    children: [
+                      Icon(Icons.receipt_long, size: 18, color: AppColors.primary),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          'Giao dịch gần đây',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.onSurface,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
-                ),
-                TextButton(
-                  onPressed: onNavigateToHistory,
-                  style: TextButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                    foregroundColor: AppColors.primary,
-                  ),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        'Xem tất cả',
-                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-                      ),
-                      Icon(Icons.chevron_right, size: 18),
                     ],
                   ),
+                ),
+                _buildCardAction(
+                  label: 'Xem tất cả',
+                  icon: const Icon(Icons.chevron_right, size: 18),
+                  onPressed: onNavigateToHistory,
                 ),
               ],
             ),
@@ -691,12 +544,28 @@ class OverviewScreen extends StatelessWidget {
               ),
               child: recentTransactions.isEmpty
                   ? Padding(
-                      padding: EdgeInsets.all(24),
-                      child: Center(
-                        child: Text(
-                          'Chưa có giao dịch nào',
-                          style: TextStyle(color: AppColors.onSurfaceVariant),
-                        ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 14,
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.edit_note_outlined,
+                            color: AppColors.onSurfaceVariant,
+                            size: 20,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              'Chưa có giao dịch nào — bấm "Ghi thu chi" để bắt đầu.',
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: AppColors.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     )
                   : ListView.separated(
@@ -745,6 +614,22 @@ class OverviewScreen extends StatelessWidget {
             ),
             const SizedBox(height: 16),
 
+            // Monthly Category Budgets Card
+            _buildBudgetsCard(context, now.month, monthlyBudgets),
+            const SizedBox(height: 12),
+
+            // Debt Summary Card (Công nợ)
+            _buildDebtsCard(context),
+            const SizedBox(height: 12),
+
+            // Recurring Items Card (Khoản định kỳ)
+            _buildRecurringCard(context, now),
+            const SizedBox(height: 12),
+
+            // Lucky Garden Card (Vườn tích xu)
+            _buildGardenCard(context),
+            const SizedBox(height: 16),
+
             // Warm Homely Tip / Delight Card
             Container(
               padding: const EdgeInsets.all(14),
@@ -757,7 +642,7 @@ class OverviewScreen extends StatelessWidget {
                 children: [
                   CircleAvatar(
                     radius: 14,
-                    backgroundColor: Color(0x22005144),
+                    backgroundColor: AppColors.primary.withValues(alpha: 0.14),
                     child: Icon(Icons.wb_sunny, color: AppColors.primary, size: 16),
                   ),
                   const SizedBox(width: 12),
@@ -766,7 +651,7 @@ class OverviewScreen extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Lời nhắn sổ tay',
+                          'Ghi chú hôm nay',
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
@@ -1039,6 +924,39 @@ class OverviewScreen extends StatelessWidget {
     );
   }
 
+  Widget _buildCardAction({
+    required String label,
+    required VoidCallback onPressed,
+    Widget? icon,
+  }) {
+    return TextButton(
+      onPressed: onPressed,
+      style: TextButton.styleFrom(
+        minimumSize: const Size(48, 48),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+        foregroundColor: AppColors.primary,
+      ),
+      child: icon == null
+          ? Text(
+              label,
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+            )
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  label,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                icon,
+              ],
+            ),
+    );
+  }
+
   Widget _buildDebtsCard(BuildContext context) {
     final activeDebts = state.debts.where((d) => !d.isSettled).toList();
     return Container(
@@ -1057,52 +975,43 @@ class OverviewScreen extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 8,
-            runSpacing: 4,
+          Row(
             children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.handshake_outlined,
-                    size: 18,
-                    color: AppColors.primary,
-                  ),
-                  SizedBox(width: 6),
-                  Flexible(
-                    child: Text(
-                      'Công nợ',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.onSurface,
+              Expanded(
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.handshake_outlined,
+                      size: 18,
+                      color: AppColors.primary,
+                    ),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        'Công nợ',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.onSurface,
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-              TextButton(
+              _buildCardAction(
+                label: 'Quản lý',
                 onPressed: () => Navigator.of(context).push(
                   MaterialPageRoute(
                     builder: (ctx) => DebtsScreen(state: state),
                   ),
                 ),
-                style: TextButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  foregroundColor: AppColors.primary,
-                ),
-                child: const Text('Quản lý'),
               ),
             ],
           ),
-          const SizedBox(height: 6),
           if (activeDebts.isEmpty)
             Text(
-              'Chưa có khoản vay/cho vay nào đang theo dõi.',
+              'Chưa có khoản vay/cho vay.',
               style: TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant),
             )
           else
@@ -1152,73 +1061,70 @@ class OverviewScreen extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 8,
-            runSpacing: 4,
+          Row(
             children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.event_repeat_outlined,
-                    size: 18,
-                    color: AppColors.primary,
-                  ),
-                  const SizedBox(width: 6),
-                  Flexible(
-                    child: Text(
-                      'Khoản định kỳ',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.onSurface,
-                      ),
+              Expanded(
+                child: Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 6,
+                  runSpacing: 4,
+                  children: [
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.event_repeat_outlined,
+                          size: 18,
+                          color: AppColors.primary,
+                        ),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            'Khoản định kỳ',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.onSurface,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                  if (due.isNotEmpty) ...[
-                    const SizedBox(width: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.secondary.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Text(
-                        '${due.length} đến hạn',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.secondary,
+                    if (due.isNotEmpty)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.secondary.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          '${due.length} đến hạn',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.secondary,
+                          ),
                         ),
                       ),
-                    ),
                   ],
-                ],
+                ),
               ),
-              TextButton(
+              _buildCardAction(
+                label: 'Quản lý',
                 onPressed: () => Navigator.of(context).push(
                   MaterialPageRoute(
                     builder: (ctx) => RecurringScreen(state: state),
                   ),
                 ),
-                style: TextButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  foregroundColor: AppColors.primary,
-                ),
-                child: const Text('Quản lý'),
               ),
             ],
           ),
-          const SizedBox(height: 6),
           if (all.isEmpty)
             Text(
-              'Chưa có khoản định kỳ nào (tiền nhà, điện, lương...).',
+              'Chưa có khoản định kỳ nào.',
               style: TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant),
             )
           else if (due.isEmpty)
@@ -1249,7 +1155,8 @@ class OverviewScreen extends StatelessWidget {
                             : AppColors.tertiary,
                       ),
                     ),
-                    TextButton(
+                    _buildCardAction(
+                      label: 'Xác nhận',
                       onPressed: () async {
                         await state.confirmRecurring(item.id);
                         if (context.mounted) {
@@ -1259,11 +1166,6 @@ class OverviewScreen extends StatelessWidget {
                           );
                         }
                       },
-                      style: TextButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                      child: const Text('Xác nhận'),
                     ),
                   ],
                 ),
@@ -1288,58 +1190,44 @@ class OverviewScreen extends StatelessWidget {
           ),
         ],
       ),
-      child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 8,
-        runSpacing: 4,
+      child: Row(
         children: [
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.park_outlined,
-                size: 18,
-                color: AppColors.primary,
-              ),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      'Vườn tích xu • ${garden.stageTitle}',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.onSurface,
-                      ),
-                    ),
-                    Text(
-                      '${garden.coins} xu • ${garden.waterDrops} giọt nước • ${garden.streakDays} ngày',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: AppColors.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+          Icon(
+            Icons.park_outlined,
+            size: 18,
+            color: AppColors.primary,
           ),
-          TextButton(
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'Vườn tích xu • ${garden.stageTitle}',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.onSurface,
+                  ),
+                ),
+                Text(
+                  '${garden.coins} xu • ${garden.waterDrops} giọt nước • ${garden.streakDays} ngày',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: AppColors.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          _buildCardAction(
+            label: 'Mở vườn',
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute(
                 builder: (ctx) => LuckyGardenScreen(state: state),
               ),
             ),
-            style: TextButton.styleFrom(
-              visualDensity: VisualDensity.compact,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              foregroundColor: AppColors.primary,
-            ),
-            child: const Text('Mở vườn'),
           ),
         ],
       ),
@@ -1368,50 +1256,43 @@ class OverviewScreen extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 8,
-            runSpacing: 4,
+          Row(
             children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.savings_outlined,
-                    size: 18,
-                    color: AppColors.primary,
-                  ),
-                  const SizedBox(width: 6),
-                  Flexible(
-                    child: Text(
-                      'Ngân sách tháng $month',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.onSurface,
+              Expanded(
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.savings_outlined,
+                      size: 18,
+                      color: AppColors.primary,
+                    ),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        'Ngân sách tháng $month',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.onSurface,
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-              TextButton(
+              _buildCardAction(
+                label: budgets.isEmpty ? 'Thiết lập' : 'Quản lý',
                 onPressed: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
                     builder: (ctx) => CategoryBudgetsScreen(state: state),
                   ),
                 ),
-                style: TextButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  foregroundColor: AppColors.primary,
-                ),
-                child: Text(budgets.isEmpty ? 'Thiết lập' : 'Quản lý'),
               ),
             ],
           ),
           if (budgets.isEmpty)
             Text(
-              'Chưa đặt hạn mức chi cho tháng này. Bấm Thiết lập để theo dõi mức chi theo danh mục.',
+              'Chưa đặt hạn mức chi tháng này.',
               style: TextStyle(fontSize: 12, color: AppColors.onSurfaceVariant),
             )
           else ...[

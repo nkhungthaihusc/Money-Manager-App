@@ -234,16 +234,6 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
           onPressed: () => Navigator.of(context).pop(),
         ),
         title: const Text('Thêm giao dịch'),
-        actions: [
-          Padding(
-            padding: EdgeInsets.only(right: 16),
-            child: CircleAvatar(
-              radius: 16,
-              backgroundColor: AppColors.primary,
-              child: Icon(Icons.person, color: Colors.white, size: 18),
-            ),
-          ),
-        ],
       ),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -1029,7 +1019,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
           onTap: onTap,
           borderRadius: BorderRadius.circular(10),
           child: Container(
-            height: 44,
+            height: 48,
             alignment: Alignment.center,
             child: isBackspace
                 ? Icon(Icons.backspace_outlined, size: 19, color: AppColors.secondary)

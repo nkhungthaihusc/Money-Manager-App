@@ -177,14 +177,16 @@ class AppColors {
       return;
     }
 
-    final darkPrimary = Color.lerp(primary, Colors.white, 0.24)!;
+    // Giữ độ sáng đủ sâu (blend 0.16) để chữ trắng trên nền chính luôn đạt chuẩn WCAG AA >= 4.5:1.
+    final darkPrimary = Color.lerp(primary, Colors.white, 0.16)!;
+    final darkOnPrimary = _bestOnColor(darkPrimary);
     final darkContainer = Color.lerp(primaryContainer, Colors.white, 0.06)!;
     _current = AppColorTokens(
       primary: darkPrimary,
       primaryContainer: darkContainer,
       primaryFixed: Color.lerp(darkBackground, darkPrimary, 0.34)!,
       primaryFixedDim: Color.lerp(darkBackground, darkPrimary, 0.48)!,
-      onPrimary: const Color(0xFFFFFFFF),
+      onPrimary: darkOnPrimary,
       onPrimaryFixed: const Color(0xFFEAF4F8),
       secondary: const Color(0xFFFF8A70),
       secondaryContainer: const Color(0xFFB33D24),
@@ -258,4 +260,14 @@ class AppColors {
   static Color get errorContainer => _current.errorContainer;
   static Color get onError => _current.onError;
   static Color get onErrorContainer => _current.onErrorContainer;
+
+  /// Chọn màu chữ trên [background] sao cho đạt độ tương phản >= 4.5:1 nếu có thể.
+  static Color _bestOnColor(Color background) {
+    final bgLum = background.computeLuminance();
+    final whiteContrast = (1.0 + 0.05) / (bgLum + 0.05);
+    if (whiteContrast >= 4.5) return const Color(0xFFFFFFFF);
+    const darkInk = Color(0xFF141218);
+    final darkContrast = (bgLum + 0.05) / (darkInk.computeLuminance() + 0.05);
+    return darkContrast > whiteContrast ? darkInk : const Color(0xFFFFFFFF);
+  }
 }

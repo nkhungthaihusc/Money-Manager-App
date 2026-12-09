@@ -178,30 +178,25 @@ class _ReportScreenState extends State<ReportScreen> {
           ],
         ),
         actions: [
-          IconButton(
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (ctx) => SettingsScreen(
-                    state: state,
-                    lockService: widget.lockService,
-                    notificationService: widget.notificationService,
-                  ),
-                ),
-              );
-            },
-            icon: Icon(
-              Icons.settings_outlined,
-              color: AppColors.onSurfaceVariant,
-            ),
-            tooltip: 'Cài đặt',
-          ),
           Padding(
-            padding: const EdgeInsets.only(right: 16, left: 4),
-            child: CircleAvatar(
-              radius: 16,
-              backgroundColor: AppColors.primary,
-              child: const Icon(Icons.person, color: Colors.white, size: 18),
+            padding: const EdgeInsets.only(right: 8),
+            child: IconButton(
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (ctx) => SettingsScreen(
+                      state: state,
+                      lockService: widget.lockService,
+                      notificationService: widget.notificationService,
+                    ),
+                  ),
+                );
+              },
+              icon: Icon(
+                Icons.settings_outlined,
+                color: AppColors.onSurfaceVariant,
+              ),
+              tooltip: 'Cài đặt',
             ),
           ),
         ],

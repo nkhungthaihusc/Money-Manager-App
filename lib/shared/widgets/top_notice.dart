@@ -156,11 +156,18 @@ class _TopNoticeHostState extends State<TopNoticeHost>
                       );
                     },
                     child: Material(
-                      color: Colors.white,
+                      color: Theme.of(context).brightness == Brightness.dark
+                          ? colors.surfaceContainerHigh
+                          : Colors.white,
                       surfaceTintColor: Colors.transparent,
                       elevation: 6,
                       shadowColor: colors.shadow.withValues(alpha: 0.24),
-                      borderRadius: BorderRadius.circular(16),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        side: Theme.of(context).brightness == Brightness.dark
+                            ? BorderSide(color: colors.outlineVariant)
+                            : BorderSide.none,
+                      ),
                       child: Padding(
                         padding: const EdgeInsetsDirectional.only(
                           start: 12,

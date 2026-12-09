@@ -53,7 +53,8 @@ class _ThemeTransitionHostState extends State<ThemeTransitionHost>
   }
 
   Future<void> _runTransition(Future<void> Function() applyChange) async {
-    if (_isTestBinding || !mounted) {
+    final reduceMotion = mounted && MediaQuery.disableAnimationsOf(context);
+    if (_isTestBinding || reduceMotion || !mounted) {
       await applyChange();
       return;
     }

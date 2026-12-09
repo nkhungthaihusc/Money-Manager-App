@@ -133,58 +133,92 @@ class _MainScreenState extends State<MainScreen> {
       ),
     ];
 
-    return Scaffold(
-      body: Stack(
-        children: [
-          // Current Page
-          IndexedStack(index: _currentIndex, children: pages),
+    final content = IndexedStack(index: _currentIndex, children: pages);
 
-          // Floating Action Button ("Ghi thu chi")
-          Positioned(
-            right: 16,
-            bottom: 8,
-            child: FloatingActionButton.extended(
-              onPressed: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (ctx) => AddTransactionScreen(state: state),
-                  ),
-                );
-              },
-              backgroundColor: Theme.of(context).colorScheme.primary,
-              foregroundColor: AppColors.onPrimary,
-              elevation: 4,
-              icon: const Icon(Icons.add, size: 20),
-              label: const Text(
-                'Ghi thu chi',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.2,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final useRail = constraints.maxWidth >= 600;
+        return Scaffold(
+          body: useRail
+              ? Row(
+                  children: [
+                    NavigationRail(
+                      selectedIndex: _currentIndex,
+                      onDestinationSelected: _navigateToTab,
+                      labelType: NavigationRailLabelType.all,
+                      backgroundColor: AppColors.surfaceContainerLowest,
+                      indicatorColor: Theme.of(context).colorScheme.primary
+                          .withValues(
+                            alpha: Theme.of(context).brightness == Brightness.dark
+                                ? 0.28
+                                : 0.14,
+                          ),
+                      destinations: const [
+                        NavigationRailDestination(
+                          icon: Icon(Icons.auto_stories),
+                          label: Text('Tổng quan'),
+                        ),
+                        NavigationRailDestination(
+                          icon: Icon(Icons.receipt_long),
+                          label: Text('Lịch sử'),
+                        ),
+                        NavigationRailDestination(
+                          icon: Icon(Icons.bar_chart),
+                          label: Text('Báo cáo'),
+                        ),
+                      ],
+                    ),
+                    VerticalDivider(width: 1, color: AppColors.outlineVariant),
+                    Expanded(child: content),
+                  ],
+                )
+              : content,
+          floatingActionButton: FloatingActionButton.extended(
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (ctx) => AddTransactionScreen(state: state),
                 ),
-              ),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(28),
+              );
+            },
+            backgroundColor: Theme.of(context).colorScheme.primary,
+            foregroundColor: AppColors.onPrimary,
+            elevation: 4,
+            icon: const Icon(Icons.add, size: 20),
+            label: const Text(
+              'Ghi thu chi',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.2,
               ),
             ),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(28),
+            ),
           ),
-        ],
-      ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _currentIndex,
-        onDestinationSelected: _navigateToTab,
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.auto_stories),
-            label: 'Tổng quan',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.receipt_long),
-            label: 'Lịch sử',
-          ),
-          NavigationDestination(icon: Icon(Icons.bar_chart), label: 'Báo cáo'),
-        ],
-      ),
+          bottomNavigationBar: useRail
+              ? null
+              : NavigationBar(
+                  selectedIndex: _currentIndex,
+                  onDestinationSelected: _navigateToTab,
+                  destinations: const [
+                    NavigationDestination(
+                      icon: Icon(Icons.auto_stories),
+                      label: 'Tổng quan',
+                    ),
+                    NavigationDestination(
+                      icon: Icon(Icons.receipt_long),
+                      label: 'Lịch sử',
+                    ),
+                    NavigationDestination(
+                      icon: Icon(Icons.bar_chart),
+                      label: 'Báo cáo',
+                    ),
+                  ],
+                ),
+        );
+      },
     );
   }
 }
